@@ -103,7 +103,7 @@
     （画面をタップすると「全画面」「切断」が出ます）
   </div>
   <button id="demoBtn">デモを見る</button>
-  <div style="font-size:12px;">Android の Chrome か、パソコンの Chrome・Edge で使えます。<br>iPhone・iPad の Safari や Chrome は Bluetooth に対応していません。<br><a href="index.html" style="color:var(--accent);">記録ビューアーを開く</a></div>
+  <div style="font-size:12px;">Android の Chrome か、パソコンの Chrome・Edge で使えます。<br>iPhone・iPad の Safari や Chrome は Bluetooth に対応していません。<br><a href="index.html" style="color:var(--accent);">記録ビューアーを開く</a><br><span id="version"></span></div>
 </div>
 
 <div id="game">
@@ -325,6 +325,7 @@ document.addEventListener('visibilitychange', () => { if (wantAwake) keepAwake()
 $('game').onclick = () => document.body.classList.contains('bar') ? hideBar() : showBar();
 addEventListener('keydown', () => { if (!document.body.classList.contains('bar')) showBar(); });
 
+document.addEventListener('fullscreenchange', () => { $('fullBtn').textContent = document.fullscreenElement ? '元に戻す' : '全画面'; });
 $('fullBtn').onclick = () => {
   hideBar();
   if (document.fullscreenElement) document.exitFullscreen();
@@ -483,6 +484,25 @@ function startDemo() {
 function stopDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; live = false; reset(); render(); } }
 $('demoBtn').onclick = startDemo;
 render();
+
+// ============================================================
+// ブラウザが古いページを覚えたままのことがあるので、開いたときに新しい版があれば入れ替える
+// ============================================================
+async function checkUpdate() {
+  const mine = Date.parse(document.lastModified);
+  try {
+    const res = await fetch(location.href, { cache: 'reload' });  // 覚えている分も新しくする
+    const latest = Date.parse(res.headers.get('Last-Modified'));
+    await res.text();
+    if (!res.ok || !(latest > mine) || sessionStorage.getItem('updated') === String(latest)) return;
+    if (wantConnection || demoTimer) return;  // 使い始めていたら、次に開いたときに
+    sessionStorage.setItem('updated', String(latest));  // くり返し読み込まないため
+    location.reload();
+  } catch (e) { /* オフラインなど。今のページのまま使う */ }
+}
+const made = new Date(document.lastModified);
+$('version').textContent = '更新: ' + (made.getMonth() + 1) + '/' + made.getDate() + ' ' + made.getHours() + ':' + String(made.getMinutes()).padStart(2, '0');
+checkUpdate();
 </script>
 </body>
 </html>
