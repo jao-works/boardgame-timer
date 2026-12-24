@@ -304,7 +304,9 @@ function fitClock(len) {
   const digit = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
   const low = (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent - m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 2;
   c.style.fontSize = Math.floor(Math.min(w * 0.98 / width, h * (lowScreen.matches ? 0.63 : 0.92) / digit) * 100) + 'px';
-  c.style.transform = 'translateY(' + (-low / 100).toFixed(3) + 'em)';
+  const up = lowScreen.matches ? h * 0.08 : 0;  // スマホの横向きは、真ん中より少し上に置く
+  c.style.transform = 'translateY(calc(' + (-low / 100).toFixed(3) + 'em - ' + up.toFixed(1) + 'px))';
+  $('label').style.transform = 'translateY(' + -up.toFixed(1) + 'px)';  // PAUSEも同じ高さに
 }
 addEventListener('resize', () => { fitKey = ''; render(); });
 // 向きを変えたときなど、ほかの部分の配置が決まって場所の広さが変わったら合わせ直す
