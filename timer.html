@@ -24,8 +24,13 @@
   }
   button.primary { background:var(--accent); color:#06131f; border:none; font-weight:600; }
   button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  body.playing #bar { opacity:.45; }
-  body.playing #bar:hover, body.playing #bar:focus-within { opacity:1; }
+  /* ゲーム中はボタンを隠しておき、画面をタップすると上から下りてくる（時間の配置は動かさない） */
+  body.playing #bar {
+    position:fixed; top:0; left:0; right:0; z-index:2; padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--border);
+    box-shadow:0 6px 18px rgba(0,0,0,.5); transform:translateY(-110%); visibility:hidden; transition:transform .25s ease, visibility .25s;
+  }
+  body.playing.bar #bar { transform:none; visibility:visible; }
+  body.playing #bar button { padding:11px 20px; font-size:15px; }
 
   #welcome { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:24px; text-align:center; line-height:1.9; color:var(--sub); overflow:auto; }
   #welcome b { color:var(--text); }
@@ -61,15 +66,10 @@
   @media (orientation:portrait) {
     .p .n { font-size:min(2.6vh, 4vw, 17cqw); } .p .t { font-size:min(4.4vh, 6.5vw, 25cqw); } .p .s { font-size:min(1.8vh, 3vw); }
   }
-  /* スマホの横向き: 高さが足りないので、ボタンを名前の行に重ね、下の一覧を詰めて、時間に場所を回す */
+  /* スマホの横向き: 高さが足りないので、名前とターン数を1行にし、下の一覧を詰めて、時間に場所を回す */
   @media (orientation:landscape) and (max-height:500px) {
-    body.playing { position:relative; }
-    body.playing #bar { position:absolute; top:8px; right:8px; z-index:1; padding:0; gap:6px; }
-    body.playing #status:not(.err) { display:none; }
-    body.playing #status.err { max-width:60vw; background:var(--bg); }
-    body.playing #bar button { padding:5px 10px; font-size:12px; }
     #main { border-top-width:4px; padding:2px 14px; }
-    #headline { justify-content:flex-start; flex-wrap:nowrap; padding-right:135px; gap:14px; }
+    #headline { justify-content:flex-start; flex-wrap:nowrap; gap:14px; }
     #name { font-size:26px; }
     #info { font-size:15px; overflow:hidden; text-overflow:ellipsis; }
     #track { height:4px; margin-bottom:4px; }
@@ -92,9 +92,10 @@
 <div id="welcome">
   <div>
     <b>タイマーの時間を大きく表示します</b><br>
-    1. 台の設定で「タブレット」を押して、「待ち」にします<br>
+    1. タイマーの設定で「タブレット」を押して、「待ち」にします<br>
     2. 右上の「接続」を押して、「Board」（または BoardGameTimer）を選んで「ペア設定」を押します<br>
-    3. ゲームを始めると、ここに時間が出ます
+    3. ゲームを始めると、ここに時間が出ます<br>
+    （画面をタップすると「全画面」「切断」が出ます）
   </div>
   <button id="demoBtn">デモを見る</button>
   <div style="font-size:12px;">Android の Chrome か、パソコンの Chrome・Edge で使えます。<br>iPhone・iPad の Safari や Chrome は Bluetooth に対応していません。<br><a href="index.html" style="color:var(--accent);">記録ビューアーを開く</a></div>
@@ -130,7 +131,19 @@ let names = Array(8).fill('');  // 名前の枠ごとの名前（並べ替えて
 let anchor = null;     // { ms, at } 手番の人の時間（1秒未満まで）と、それが正しかった時刻
 let shownMs = null;    // 画面に出している手番の人の時間。時間合わせで1秒戻って見えないようにするため
 
-function setStatus(text, err) { $('status').textContent = text; $('status').className = err ? 'err' : ''; }
+function setStatus(text, err) {
+  $('status').textContent = text; $('status').className = err ? 'err' : '';
+  if (err) showBar(true); else if (document.body.classList.contains('bar')) showBar();
+}
+
+// ゲーム中のボタンの出し入れ。何もしなければ4秒で隠れる（keep: 切れたときなどの知らせは、タップするまで残す）
+let barTimer = 0;
+function showBar(keep) {
+  clearTimeout(barTimer);
+  document.body.classList.add('bar');
+  if (!keep) barTimer = setTimeout(hideBar, 4000);
+}
+function hideBar() { clearTimeout(barTimer); document.body.classList.remove('bar'); }
 
 function handlePacket(b, now = performance.now()) {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -161,7 +174,7 @@ function handlePacket(b, now = performance.now()) {
     if (b[2] < 8) names[b[2]] = new TextDecoder().decode(b.subarray(3, end));
   } else {
     if (/^(ALL|REC):\d{4}$/.test(String.fromCharCode(...b))) {
-      endConnection('台が「データ送信」になっています。設定の「タブレット」をONにしてください', true);
+      endConnection('タイマーが「データ送信」になっています。設定の「タブレット」をONにしてください', true);
     }
     return;
   }
@@ -296,7 +309,11 @@ async function keepAwake() {
 function letSleep() { wantAwake = false; if (wakeLock) wakeLock.release().catch(() => {}); wakeLock = null; }
 document.addEventListener('visibilitychange', () => { if (wantAwake) keepAwake(); });
 
+$('game').onclick = () => document.body.classList.contains('bar') ? hideBar() : showBar();
+addEventListener('keydown', () => { if (!document.body.classList.contains('bar')) showBar(); });
+
 $('fullBtn').onclick = () => {
+  hideBar();
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => setStatus('このブラウザでは全画面にできません', true));
 };
@@ -340,9 +357,9 @@ async function runConnection(dev) {
     let given = false, timer;  // given: この回はあきらめた（あとから つながっても使わない）
     if (wasConnected || n > 1) {
       $('connectBtn').textContent = '中止';
-      setStatus((wasConnected ? '台と切れました。つなぎ直しています' : 'まだつながりません。続けて試しています')
-        + '（' + (wasConnected ? n : n - 1) + '回目）。' + (n <= 5 ? '台の設定の「タブレット」が「待ち」か見てください'
-          : '台が「待ち」なのにつながらないときは、パソコンやタブレットのBluetoothを入れ直して（だめならパソコンを再起動して）、このページを開き直してください')
+      setStatus((wasConnected ? 'タイマーと切れました。つなぎ直しています' : 'まだつながりません。続けて試しています')
+        + '（' + (wasConnected ? n : n - 1) + '回目）。' + (n <= 5 ? 'タイマーの設定の「タブレット」が「待ち」か見てください'
+          : 'タイマーが「待ち」なのにつながらないときは、パソコンやタブレットのBluetoothを入れ直して（だめならパソコンを再起動して）、このページを開き直してください')
         + (reason ? ' [' + reason + ']' : ''), true);
     }
     try {
@@ -392,7 +409,7 @@ function endConnection(text, err) {
   letSleep();
 }
 
-function onBye() { endConnection('台のタブレット表示が終わりました。続けるときは、台の設定の「タブレット」をONにして「接続」を押してください'); }
+function onBye() { endConnection('タイマーのタブレット表示が終わりました。続けるときは、タイマーの設定の「タブレット」をONにして「接続」を押してください'); }
 
 $('connectBtn').onclick = async () => {
   stopDemo();
@@ -402,7 +419,7 @@ $('connectBtn').onclick = async () => {
   try {
     dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [UART_SVC] }] });
   } catch (e) {
-    if (e.name === 'NotFoundError') setStatus('台が選ばれませんでした。出てこないときは、台の設定の「タブレット」が「待ち」か見てください');
+    if (e.name === 'NotFoundError') setStatus('タイマーが選ばれませんでした。出てこないときは、タイマーの設定の「タブレット」が「待ち」か見てください');
     else setStatus('つなげませんでした: ' + e.message, true);
     return;
   }

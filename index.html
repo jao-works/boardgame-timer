@@ -442,7 +442,7 @@ function handleChunk(bytes, sendAck) {
   }
 
   if (bytes[0] === 0xA1 && !receiving) {
-    connStatusEl.textContent = '台がタブレット表示になっています。設定の「データ送信」から送ってください';
+    connStatusEl.textContent = 'タイマーがタブレット表示になっています。設定の「データ送信」から送ってください';
     if (currentDevice && currentDevice.gatt.connected) currentDevice.gatt.disconnect();  // 台の接続は1本だけなので空ける
     return;
   }
@@ -544,7 +544,7 @@ connectBtn.addEventListener('click', async () => {
     rxCharacteristic = null;
     progressWrap.classList.remove('active');
     if (currentDevice && currentDevice.gatt.connected) currentDevice.gatt.disconnect();
-    connStatusEl.textContent = error.name === 'NotFoundError' ? '未接続（台が選ばれませんでした）' : 'つなげませんでした: ' + error.message;
+    connStatusEl.textContent = error.name === 'NotFoundError' ? '未接続（タイマーが選ばれませんでした）' : 'つなげませんでした: ' + error.message;
     appendLog('エラー: ' + error);
   }
 });
