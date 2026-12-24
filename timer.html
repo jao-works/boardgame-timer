@@ -51,15 +51,33 @@
   #game.last #fill, #game.over #fill { background:var(--danger); }
 
   #players { display:grid; gap:8px; padding:8px 12px 12px; }
-  .p { background:var(--panel); border:2px solid var(--border); border-radius:10px; padding:6px 10px; min-width:0; text-align:center; }
+  .p { background:var(--panel); border:2px solid var(--border); border-radius:10px; padding:6px 8px; min-width:0; text-align:center; container-type:inline-size; }
   .p.now { border-color:var(--c); background:var(--panel2); }
-  .p .n { font-size:min(3.6vh, 3.4vw); color:var(--c); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .p .t { font-size:min(6vh, 5vw); font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2; }
+  .p .n { font-size:min(3.6vh, 3.4vw, 17cqw); color:var(--c); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .p .t { font-size:min(6vh, 5vw, 25cqw); font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2; }
   .p.neg .t { color:var(--danger); }
   .p .s { font-size:min(2.4vh, 2.6vw); color:var(--sub); }
   .p .o { color:var(--danger); font-weight:700; }
   @media (orientation:portrait) {
-    .p .n { font-size:min(2.6vh, 4vw); } .p .t { font-size:min(4.4vh, 6.5vw); } .p .s { font-size:min(1.8vh, 3vw); }
+    .p .n { font-size:min(2.6vh, 4vw, 17cqw); } .p .t { font-size:min(4.4vh, 6.5vw, 25cqw); } .p .s { font-size:min(1.8vh, 3vw); }
+  }
+  /* スマホの横向き: 高さが足りないので、ボタンを名前の行に重ね、下の一覧を詰めて、時間に場所を回す */
+  @media (orientation:landscape) and (max-height:500px) {
+    body.playing { position:relative; }
+    body.playing #bar { position:absolute; top:8px; right:8px; z-index:1; padding:0; gap:6px; }
+    body.playing #status:not(.err) { display:none; }
+    body.playing #status.err { max-width:60vw; background:var(--bg); }
+    body.playing #bar button { padding:5px 10px; font-size:12px; }
+    #main { border-top-width:4px; padding:2px 14px; }
+    #headline { justify-content:flex-start; flex-wrap:nowrap; padding-right:135px; gap:14px; }
+    #name { font-size:26px; }
+    #info { font-size:15px; overflow:hidden; text-overflow:ellipsis; }
+    #track { height:4px; margin-bottom:4px; }
+    #players { gap:4px; padding:3px 8px 5px; }
+    .p { padding:1px 4px; border-width:1px; border-radius:6px; }
+    .p .n { font-size:min(12px, 17cqw); line-height:1.25; }
+    .p .t { font-size:min(18px, 25cqw); line-height:1.15; }
+    .p .s { display:none; }
   }
 </style>
 </head>
@@ -247,11 +265,20 @@ function fitClock(len) {
   fitKey = key;
   const c = $('clock');
   c.style.fontSize = '100px';
-  const r = c.getBoundingClientRect();
-  if (!r.width) { fitKey = ''; return; }
-  c.style.fontSize = Math.floor(Math.min(w * 0.98 / r.width, h * 0.98 / r.height) * 100) + 'px';
+  const width = c.getBoundingClientRect().width;
+  if (!width) { fitKey = ''; return; }
+  // 高さは、文字の上下の余白を除いた数字の実際の大きさで合わせる（余白と位置はフォントによって違う）
+  const st = getComputedStyle(c), g = document.createElement('canvas').getContext('2d');
+  g.font = st.fontWeight + ' 100px ' + st.fontFamily;
+  const m = g.measureText('0');
+  const digit = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  const low = (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent - m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 2;
+  c.style.fontSize = Math.floor(Math.min(w * 0.98 / width, h * 0.92 / digit) * 100) + 'px';
+  c.style.transform = 'translateY(' + (-low / 100).toFixed(3) + 'em)';
 }
 addEventListener('resize', () => { fitKey = ''; render(); });
+// 向きを変えたときなど、ほかの部分の配置が決まって場所の広さが変わったら合わせ直す
+new ResizeObserver(() => fitClock($('clock').textContent.length)).observe($('clockBox'));
 setInterval(() => { if (state && state.phase === PH_RUN && live) render(); }, 100);
 
 // ============================================================
