@@ -138,6 +138,8 @@ function handlePacket(b, now = performance.now()) {
     const s = {
       phase: b[2], mode: b[3], count: Math.min(b[4], 8), current: Math.min(b[5], 7),
       reversed: !!(b[6] & 1), useNames: !!(b[6] & 2), showStart: !!(b[6] & 4), allowNeg: !!(b[6] & 8), start: (b[6] >> 4) & 7,
+      // 色を変える時間。台の「警告音」「カウントダウン」に合わせる（設定を送らない古い版の台は30秒と10秒）
+      warn: b[7] & 0x80 ? b[7] & 3 : 0, last: b[7] & 0x80 ? (b[7] >> 2) & 3 : 0,
       target: v.getInt32(8, true)
     };
     const time = v.getInt32(12, true), since = v.getUint16(16, true);
@@ -212,7 +214,8 @@ function render(now = performance.now()) {
   if (ended) cls.push('ended');
   else {
     if (state.phase === PH_PAUSE) cls.push('paused');
-    if (left !== null) cls.push(left <= 0 ? 'over' : left <= 10000 ? 'last' : left <= 30000 ? 'warn' : '');
+    const warnMs = [30000, 60000, full / 2, 0][state.warn], lastMs = [10000, 5000, 3000, 0][state.last];  // 0=OFF
+    if (left !== null) cls.push(left <= 0 ? 'over' : left <= lastMs ? 'last' : left <= warnMs ? 'warn' : '');
   }
   $('game').className = cls.join(' ');
   $('main').style.setProperty('--player', ended ? 'var(--border)' : color(cur));
