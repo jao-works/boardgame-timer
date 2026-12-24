@@ -66,7 +66,7 @@
   @media (orientation:portrait) {
     .p .n { font-size:min(2.6vh, 4vw, 17cqw); } .p .t { font-size:min(4.4vh, 6.5vw, 25cqw); } .p .s { font-size:min(1.8vh, 3vw); }
   }
-  /* スマホの横向き: 高さが足りないので、名前とターン数を1行にし、下の一覧を詰めて、時間に場所を回す */
+  /* スマホの横向き: 高さが足りないので、名前とターン数を1行にし、一覧は名前と時間だけにして大きく出す */
   @media (orientation:landscape) and (max-height:500px) {
     #main { border-top-width:4px; padding:2px 14px; }
     #headline { justify-content:flex-start; flex-wrap:nowrap; gap:14px; }
@@ -75,9 +75,11 @@
     #track { height:4px; margin-bottom:4px; }
     #players { gap:4px; padding:3px 8px 5px; }
     .p { padding:1px 4px; border-width:1px; border-radius:6px; }
-    .p .n { font-size:min(12px, 17cqw); line-height:1.25; }
-    .p .t { font-size:min(18px, 25cqw); line-height:1.15; }
+    .p .n { font-size:min(6.5vh, 17cqw); line-height:1.2; }
+    .p .t { font-size:min(13vh, 25cqw); line-height:1.1; }
     .p .s { display:none; }
+    #players.two .n { font-size:min(5vh, 17cqw); }
+    #players.two .t { font-size:min(10vh, 25cqw); }
   }
 </style>
 </head>
@@ -207,6 +209,8 @@ function fmt(ms) {
 const label = p => (state.useNames && names[p.slot]) || 'P' + (p.slot + 1);
 const color = p => COLORS[p.slot % 8];  // 席ではなく人の色（並べ替えても変わらない）
 
+const lowScreen = matchMedia('(orientation:landscape) and (max-height:500px)');  // スマホの横向き（CSSと同じ条件）
+
 function render(now = performance.now()) {
   const inGame = state && state.phase !== PH_IDLE && state.phase !== PH_BYE && state.count > 0;
   $('welcome').style.display = inGame ? 'none' : 'flex';
@@ -254,7 +258,9 @@ function render(now = performance.now()) {
   $('fill').style.width = full > 0 ? Math.max(0, Math.min(100, left / full * 100)) + '%' : '0';
 
   const box = $('players'), n = state.count;
-  const cols = innerWidth > innerHeight ? n : Math.min(n, n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4);
+  const two = lowScreen.matches && n > 4;  // スマホの横向きで5人以上なら2段にして、時間を大きく出す
+  box.classList.toggle('two', two);
+  const cols = two ? Math.ceil(n / 2) : innerWidth > innerHeight ? n : Math.min(n, n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4);
   box.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   while (box.children.length > n) box.lastChild.remove();
   while (box.children.length < n) {
@@ -289,7 +295,7 @@ function fitClock(len) {
   const m = g.measureText('0');
   const digit = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
   const low = (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent - m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 2;
-  c.style.fontSize = Math.floor(Math.min(w * 0.98 / width, h * 0.92 / digit) * 100) + 'px';
+  c.style.fontSize = Math.floor(Math.min(w * 0.98 / width, h * (lowScreen.matches ? 0.8 : 0.92) / digit) * 100) + 'px';
   c.style.transform = 'translateY(' + (-low / 100).toFixed(3) + 'em)';
 }
 addEventListener('resize', () => { fitKey = ''; render(); });
