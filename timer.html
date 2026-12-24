@@ -69,20 +69,21 @@
   @media (orientation:portrait) {
     .p .n { font-size:min(2.6vh, 4vw, 17cqw); } .p .t { font-size:min(4.4vh, 6.5vw, 25cqw); } .p .s { font-size:min(1.8vh, 3vw); }
   }
-  /* スマホの横向き: 高さが足りないので、名前とターン数を1行にし、一覧は名前と時間だけにして大きく出す */
+  /* スマホの横向き: 高さが足りないので、名前(左)とターン数(右)を1行にし、一覧は名前と時間だけにする */
   @media (orientation:landscape) and (max-height:500px) {
-    #main { border-top-width:4px; padding:2px 14px; }
-    #headline { justify-content:flex-start; flex-wrap:nowrap; gap:14px; }
-    #name { font-size:26px; }
-    #info { font-size:15px; overflow:hidden; text-overflow:ellipsis; }
+    #main { border-top-width:4px; padding:1vh 3vw 2px; }
+    #headline { flex-wrap:nowrap; }
+    #name { font-size:min(13vh, 6.5vw); line-height:1.15; }
+    #info { font-size:min(8.5vh, 4vw); flex-shrink:0; }
+    #info:has(.over) { font-size:min(6.5vh, 3vw); }  /* オーバー回数も出るときは、名前が切れないように */
     #track { height:4px; margin-bottom:4px; }
     #players { gap:4px; padding:3px 8px 5px; }
     .p { padding:1px 4px; border-width:1px; border-radius:6px; }
-    .p .n { font-size:min(7vh, 17cqw); line-height:1.2; }
-    .p .t { font-size:min(15vh, var(--fit, 25cqw)); line-height:1.1; }
+    .p .n { font-size:min(5.5vh, 17cqw); line-height:1.2; }
+    .p .t { font-size:min(11vh, var(--fit, 25cqw)); line-height:1.1; }
     .p .s { display:none; }
-    #players.two .n { font-size:min(5.5vh, 17cqw); }
-    #players.two .t { font-size:min(10.5vh, var(--fit, 25cqw)); }
+    #players.two .n { font-size:min(4.5vh, 17cqw); }
+    #players.two .t { font-size:min(8.5vh, var(--fit, 25cqw)); }
   }
 </style>
 </head>
