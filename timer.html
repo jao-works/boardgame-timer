@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ボードゲームタイマー 大きく表示</title>
+<style>
+  :root {
+    --bg:#16181d; --panel:#1f2229; --panel2:#262a33; --border:#333842; --text:#e8e9ec; --sub:#9aa1ad;
+    --accent:#4da6ff; --warn:#ffd54f; --danger:#ff6b6b; --player:#4da6ff;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body {
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background:var(--bg); color:var(--text); display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+  }
+  #bar { display:flex; align-items:center; gap:8px; padding:8px 12px; font-size:13px; color:var(--sub); }
+  #status { flex:1; min-width:0; }
+  #status.err { color:var(--danger); }
+  button {
+    background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:8px;
+    padding:8px 14px; font-size:13px; cursor:pointer; white-space:nowrap;
+  }
+  button.primary { background:var(--accent); color:#06131f; border:none; font-weight:600; }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  body.playing #bar { opacity:.45; }
+  body.playing #bar:hover, body.playing #bar:focus-within { opacity:1; }
+
+  #welcome { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:24px; text-align:center; line-height:1.9; color:var(--sub); overflow:auto; }
+  #welcome b { color:var(--text); }
+  #game { flex:1; min-height:0; display:none; flex-direction:column; }
+
+  #main { flex:1; min-height:0; display:flex; flex-direction:column; border-top:6px solid var(--player); padding:1vh 3vw; }
+  #headline { display:flex; align-items:baseline; justify-content:space-between; gap:0 3vw; flex-wrap:wrap; }
+  #name { font-size:min(11vh, 9vw); font-weight:700; color:var(--player); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25; }
+  #info { font-size:min(5vh, 4vw); color:var(--sub); white-space:nowrap; }
+  #info .over { color:var(--danger); font-weight:700; }
+  #clockBox { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
+  #clock { font-weight:700; line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #game.paused #clock { opacity:.3; }
+  #game.warn #clock { color:var(--warn); }
+  #game.last #clock { color:var(--danger); }
+  #game.over #clock { color:var(--danger); }
+  #label { display:none; position:absolute; font-size:min(18vh, 14vw); font-weight:800; letter-spacing:.05em; }
+  #game.paused #label, #game.ended #label { display:block; }
+  #game.ended #clock { display:none; }
+  #track { height:1.6vh; background:var(--panel2); border-radius:1vh; overflow:hidden; margin-bottom:1vh; }
+  #fill { height:100%; background:var(--player); width:0; }
+  #game.warn #fill { background:var(--warn); }
+  #game.last #fill, #game.over #fill { background:var(--danger); }
+
+  #players { display:grid; gap:8px; padding:8px 12px 12px; }
+  .p { background:var(--panel); border:2px solid var(--border); border-radius:10px; padding:6px 10px; min-width:0; text-align:center; }
+  .p.now { border-color:var(--c); background:var(--panel2); }
+  .p .n { font-size:min(3.6vh, 3.4vw); color:var(--c); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .p .t { font-size:min(6vh, 5vw); font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2; }
+  .p.neg .t { color:var(--danger); }
+  .p .s { font-size:min(2.4vh, 2.6vw); color:var(--sub); }
+  .p .o { color:var(--danger); font-weight:700; }
+  @media (orientation:portrait) {
+    .p .n { font-size:min(2.6vh, 4vw); } .p .t { font-size:min(4.4vh, 6.5vw); } .p .s { font-size:min(1.8vh, 3vw); }
+  }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <div id="status">未接続</div>
+  <button id="fullBtn">全画面</button>
+  <button id="connectBtn" class="primary">接続</button>
+</div>
+
+<div id="welcome">
+  <div>
+    <b>タイマーの時間を大きく表示します</b><br>
+    1. 台の設定で「タブレット」を押して、「待ち」にします<br>
+    2. 右上の「接続」を押して、「Board」（または BoardGameTimer）を選んで「ペア設定」を押します<br>
+    3. ゲームを始めると、ここに時間が出ます
+  </div>
+  <button id="demoBtn">デモを見る</button>
+  <div style="font-size:12px;">Android の Chrome か、パソコンの Chrome・Edge で使えます。<br>iPhone・iPad の Safari や Chrome は Bluetooth に対応していません。<br><a href="index.html" style="color:var(--accent);">記録ビューアーを開く</a></div>
+</div>
+
+<div id="game">
+  <div id="main">
+    <div id="headline"><div id="name"></div><div id="info"></div></div>
+    <div id="clockBox"><div id="clock"></div><div id="label"></div></div>
+    <div id="track"><div id="fill"></div></div>
+  </div>
+  <div id="players"></div>
+</div>
+
+<script>
+'use strict';
+// ============================================================
+// 台から届くもの（BLE UART、台の tabletBuild() と同じ形。リトルエンディアン）
+//   A1 状態 / A2 1人分の時間 / A3 1人分の名前
+// 進行中の時間は、届いた値をもとにこのページで進める（台は5秒ごとに時間合わせを送る）
+// ============================================================
+const UART_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const UART_TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const COLORS = ['#4da6ff', '#6ee7b7', '#ffb347', '#ff6b9d', '#c792ea', '#82e0aa', '#f7dc6f', '#e59866'];
+const PH_IDLE = 0, PH_RUN = 1, PH_PAUSE = 2, PH_END = 3, PH_BYE = 4;
+const MODE_COUNTUP = 3;
+
+const $ = id => document.getElementById(id);
+const blankPlayer = () => ({ time: 0, over: 0, turns: 0, slot: 0, init: 0 });
+let state = null;      // 最後に届いた A1
+let players = Array.from({ length: 8 }, blankPlayer);
+let names = Array(8).fill('');  // 名前の枠ごとの名前（並べ替えても枠は人に付いていく）
+let anchor = null;     // { ms, at } 手番の人の時間（1秒未満まで）と、それが正しかった時刻
+let shownMs = null;    // 画面に出している手番の人の時間。時間合わせで1秒戻って見えないようにするため
+
+function setStatus(text, err) { $('status').textContent = text; $('status').className = err ? 'err' : ''; }
+
+function handlePacket(b, now = performance.now()) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b[0] === 0xA1 && b.length >= 18) {
+    const s = {
+      phase: b[2], mode: b[3], count: Math.min(b[4], 8), current: Math.min(b[5], 7),
+      reversed: !!(b[6] & 1), useNames: !!(b[6] & 2), showStart: !!(b[6] & 4), allowNeg: !!(b[6] & 8), start: (b[6] >> 4) & 7,
+      target: v.getInt32(8, true)
+    };
+    const time = v.getInt32(12, true), since = v.getUint16(16, true);
+    if (!state || state.phase !== s.phase || state.current !== s.current || state.mode !== s.mode) shownMs = null;
+    state = s;
+    players[s.current].time = time;
+    // 台の表示は1秒ごとに変わるので、最後に変わってからの分も足し引きして、変わる瞬間を合わせる
+    anchor = { ms: s.mode === MODE_COUNTUP ? time + since : time - since, at: now };
+    if (s.phase === PH_BYE) onBye();
+  } else if (b[0] === 0xA2 && b.length >= 14 && b[1] < 8) {
+    const p = players[b[1]];
+    const isTicking = state && state.phase === PH_RUN && b[1] === state.current;
+    if (!isTicking) p.time = v.getInt32(2, true);  // 手番の人の時間は A1 で受け取る
+    p.over = v.getInt8(6); p.turns = v.getUint16(7, true); p.slot = b[9]; p.init = v.getInt32(10, true);
+  } else if (b[0] === 0xA3 && b.length >= 18 && b[1] < 8) {
+    let end = 3;
+    while (end < 18 && b[end] !== 0) end++;
+    players[b[1]].slot = b[2];
+    if (b[2] < 8) names[b[2]] = new TextDecoder().decode(b.subarray(3, end));
+  } else {
+    if (/^(ALL|REC):\d{4}$/.test(String.fromCharCode(...b))) {
+      endConnection('台が「データ送信」になっています。設定の「タブレット」をONにしてください', true);
+    }
+    return;
+  }
+  render(now);
+}
+
+// 今、手番の人の時間として出す値(ms。1秒単位)
+function currentTime(now) {
+  const p = players[state.current];
+  if (state.phase !== PH_RUN || !anchor) return p.time;
+  const gone = now - anchor.at;
+  let t;
+  if (state.mode === MODE_COUNTUP) {
+    t = Math.floor((anchor.ms + gone) / 1000) * 1000;
+    if (shownMs !== null && t < shownMs && shownMs - t <= 1000) t = shownMs;
+  } else {
+    t = Math.ceil((anchor.ms - gone) / 1000) * 1000;
+    if (t < 0 && !state.allowNeg) t = 0;
+    if (shownMs !== null && t > shownMs && t - shownMs <= 1000) t = shownMs;
+  }
+  shownMs = t;
+  return t;
+}
+
+function fmt(ms) {
+  const neg = ms < 0, s = Math.floor(Math.abs(ms) / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = String(s % 60).padStart(2, '0');
+  return (neg ? '-' : '') + (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + ss;
+}
+const label = p => (state.useNames && names[p.slot]) || 'P' + (p.slot + 1);
+const color = p => COLORS[p.slot % 8];  // 席ではなく人の色（並べ替えても変わらない）
+
+function render(now = performance.now()) {
+  const inGame = state && state.phase !== PH_IDLE && state.phase !== PH_BYE && state.count > 0;
+  $('welcome').style.display = inGame ? 'none' : 'flex';
+  $('game').style.display = inGame ? 'flex' : 'none';
+  document.body.classList.toggle('playing', !!inGame);
+  if (!inGame) return;
+
+  const cur = players[state.current], t = currentTime(now);
+  const times = players.slice(0, state.count).map((p, i) => i === state.current ? t : p.time);
+  const ended = state.phase === PH_END, up = state.mode === MODE_COUNTUP;
+
+  // 残りを見る基準: カウントアップは全員の合計と目標時間、ほかは手番の人の残り
+  let left = null, full = 0;
+  if (up) { if (state.target > 0) { left = state.target - times.reduce((a, b) => a + b, 0); full = state.target; } }
+  else { left = t; full = cur.init; }
+
+  const cls = [];
+  if (ended) cls.push('ended');
+  else {
+    if (state.phase === PH_PAUSE) cls.push('paused');
+    if (left !== null) cls.push(left <= 0 ? 'over' : left <= 10000 ? 'last' : left <= 30000 ? 'warn' : '');
+  }
+  $('game').className = cls.join(' ');
+  $('main').style.setProperty('--player', ended ? 'var(--border)' : color(cur));
+
+  $('name').textContent = ended ? '' : label(cur);
+  const info = [];
+  if (!ended) {
+    if (state.reversed) info.push('◀ 逆回り');
+    if (up && state.target > 0) info.push('全体の残り ' + (left > 0 ? fmt(left) : 'OVER'));
+    info.push((cur.turns + 1) + 'ターン');
+  }
+  $('info').textContent = info.join('　');
+  if (!ended && cur.over > 0) {
+    const o = document.createElement('span');
+    o.className = 'over'; o.textContent = '　オーバー ' + cur.over + '回';
+    $('info').append(o);
+  }
+  $('label').textContent = ended ? 'ゲーム終了' : 'PAUSE';
+  const text = fmt(t);
+  if ($('clock').textContent !== text) $('clock').textContent = text;
+  fitClock(text.length);
+  $('track').style.visibility = full > 0 && !ended ? 'visible' : 'hidden';
+  $('fill').style.width = full > 0 ? Math.max(0, Math.min(100, left / full * 100)) + '%' : '0';
+
+  const box = $('players'), n = state.count;
+  const cols = innerWidth > innerHeight ? n : Math.min(n, n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4);
+  box.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  while (box.children.length > n) box.lastChild.remove();
+  while (box.children.length < n) {
+    const d = document.createElement('div');
+    d.innerHTML = '<div class="n"></div><div class="t"></div><div class="s"></div>';
+    box.append(d);
+  }
+  players.slice(0, n).forEach((p, i) => {
+    const d = box.children[i];
+    d.className = 'p' + (i === state.current && !ended ? ' now' : '') + (times[i] < 0 ? ' neg' : '');
+    d.style.setProperty('--c', color(p));
+    d.children[0].textContent = (state.showStart && i === state.start ? '★' : '') + label(p);
+    d.children[1].textContent = fmt(times[i]);
+    d.children[2].textContent = p.over > 0 ? 'オーバー' + p.over : p.turns + 'ターン';
+    d.children[2].classList.toggle('o', p.over > 0);
+  });
+}
+
+// 画面いっぱいになる文字の大きさ
+let fitKey = '';
+function fitClock(len) {
+  const b = $('clockBox'), w = b.clientWidth, h = b.clientHeight, key = len + ',' + w + ',' + h;
+  if (key === fitKey || !w) return;
+  fitKey = key;
+  const c = $('clock');
+  c.style.fontSize = '100px';
+  const r = c.getBoundingClientRect();
+  if (!r.width) { fitKey = ''; return; }
+  c.style.fontSize = Math.floor(Math.min(w * 0.98 / r.width, h * 0.98 / r.height) * 100) + 'px';
+}
+addEventListener('resize', () => { fitKey = ''; render(); });
+setInterval(() => { if (state && state.phase === PH_RUN && live) render(); }, 100);
+
+// ============================================================
+// 画面を消さない
+// ============================================================
+let wakeLock = null, wantAwake = false;
+async function keepAwake() {
+  wantAwake = true;
+  if (!navigator.wakeLock || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* 電池が少ないときなどは断られる */ }
+}
+function letSleep() { wantAwake = false; if (wakeLock) wakeLock.release().catch(() => {}); wakeLock = null; }
+document.addEventListener('visibilitychange', () => { if (wantAwake) keepAwake(); });
+
+$('fullBtn').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => setStatus('このブラウザでは全画面にできません', true));
+};
+
+// ============================================================
+// Bluetooth
+// ============================================================
+const CONNECT_LIMIT = 15000, RETRY_WAIT = 1500;
+const SILENT_LIMIT = 12000;  // 進行中は台が5秒ごとに送るので、これだけ何も来なければ切れているとみなす
+let device = null, wantConnection = false, live = false;
+let session = 0;             // 「接続」を押すたびに増やす。前の接続のやり直しが残っていても、新しい接続をじゃましない
+let lastPacketAt = 0;
+let onDrop = null;           // つながっている間だけ入る。呼ぶと切れたものとして扱う
+
+function reset() { state = null; players = Array.from({ length: 8 }, blankPlayer); names = Array(8).fill(''); anchor = null; shownMs = null; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const closeGatt = dev => { try { dev.gatt.disconnect(); } catch (e) { /* つながっていない */ } };
+
+async function openDevice(dev, isCurrent) {
+  const check = () => { if (!isCurrent()) throw new Error('cancelled'); };
+  const server = await dev.gatt.connect(); check();
+  const svc = await server.getPrimaryService(UART_SVC); check();
+  const tx = await svc.getCharacteristic(UART_TX); check();
+  tx.addEventListener('characteristicvaluechanged', ev => {
+    if (!isCurrent()) return;
+    lastPacketAt = performance.now();
+    const d = ev.target.value;
+    handlePacket(new Uint8Array(d.buffer, d.byteOffset, d.byteLength));
+  });
+  live = true;
+  await tx.startNotifications(); check();
+}
+
+// つなぐ → 切れるまで待つ → つなぎ直す、をくり返す
+async function runConnection(dev) {
+  const my = ++session;
+  const active = () => my === session && wantConnection;
+  let attempt = 0, wasConnected = false, reason = '';
+  while (active()) {
+    const n = ++attempt;
+    let given = false, timer;  // given: この回はあきらめた（あとから つながっても使わない）
+    if (wasConnected || n > 1) {
+      $('connectBtn').textContent = '中止';
+      setStatus((wasConnected ? '台と切れました。つなぎ直しています' : 'まだつながりません。続けて試しています')
+        + '（' + (wasConnected ? n : n - 1) + '回目）。' + (n <= 5 ? '台の設定の「タブレット」が「待ち」か見てください'
+          : '台が「待ち」なのにつながらないときは、パソコンやタブレットのBluetoothを入れ直して（だめならパソコンを再起動して）、このページを開き直してください')
+        + (reason ? ' [' + reason + ']' : ''), true);
+    }
+    try {
+      const dropped = new Promise(r => { onDrop = r; });
+      await Promise.race([
+        openDevice(dev, () => active() && !given),
+        new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), CONNECT_LIMIT); }),
+        dropped.then(() => { throw new Error('dropped'); })
+      ]);
+      clearTimeout(timer);
+      if (!active()) return;
+      setStatus('接続中');
+      $('connectBtn').textContent = '切断';
+      lastPacketAt = performance.now();
+      attempt = 0; wasConnected = true; reason = '';
+      keepAwake();
+      await dropped;
+    } catch (e) {
+      clearTimeout(timer);
+      reason = e.message === 'timeout' ? '15秒返事なし' : e.message;
+    }
+    given = true;
+    if (my !== session) return;   // 新しい接続が始まっている。そちらには触らない
+    live = false;                 // 切れている間は、時間を進めずに止めておく
+    closeGatt(dev);
+    if (!active()) return;
+    await sleep(Math.min(RETRY_WAIT * Math.max(1, attempt), 8000));  // 続けて失敗したら間をあける（アダプタに負担をかけないため）
+  }
+}
+
+function onDisconnected(ev) { if (ev.target === device && onDrop) onDrop(); }
+setInterval(() => {
+  if (live && onDrop && $('connectBtn').textContent === '切断' && state && state.phase === PH_RUN
+      && performance.now() - lastPacketAt > SILENT_LIMIT) onDrop();
+}, 1000);
+
+// 接続をやめる（つなぎ直しの途中でも、すぐ止まる）
+function endConnection(text, err) {
+  wantConnection = false;
+  session++;
+  live = false;
+  const drop = onDrop; onDrop = null;
+  if (drop) drop();
+  if (device) closeGatt(device);
+  $('connectBtn').textContent = '接続';
+  setStatus(text, err);
+  letSleep();
+}
+
+function onBye() { endConnection('台のタブレット表示が終わりました。続けるときは、台の設定の「タブレット」をONにして「接続」を押してください'); }
+
+$('connectBtn').onclick = async () => {
+  stopDemo();
+  if (wantConnection) { endConnection('未接続'); reset(); render(); return; }
+  if (!navigator.bluetooth) { setStatus('このブラウザは Bluetooth に対応していません。Android かパソコンの Chrome で開いてください', true); return; }
+  let dev;
+  try {
+    dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [UART_SVC] }] });
+  } catch (e) {
+    if (e.name === 'NotFoundError') setStatus('台が選ばれませんでした。出てこないときは、台の設定の「タブレット」が「待ち」か見てください');
+    else setStatus('つなげませんでした: ' + e.message, true);
+    return;
+  }
+  if (device) device.removeEventListener('gattserverdisconnected', onDisconnected);
+  device = dev;
+  device.addEventListener('gattserverdisconnected', onDisconnected);
+  reset(); render();
+  setStatus('つないでいます...');
+  wantConnection = true;
+  $('connectBtn').textContent = '中止';
+  runConnection(device);
+};
+// ページを閉じるときは、台の接続を空ける
+addEventListener('pagehide', () => { if (device) closeGatt(device); });
+
+// ============================================================
+// デモ: 台と同じ形のデータを流す（手番10秒ごと。途中でPAUSEも入る）
+// ============================================================
+let demoTimer = null;
+function demoPackets(d) {
+  const out = [];
+  const a1 = new Uint8Array(18), v = new DataView(a1.buffer);
+  a1.set([0xA1, 1, d.phase, 2, 4, d.cur, 2 | 4 | 8]);
+  v.setInt32(12, d.t[d.cur], true);
+  out.push(a1);
+  ['あかね', 'ゆうた', 'みどり', 'けんじ'].forEach((n, i) => {
+    const a2 = new Uint8Array(14), w = new DataView(a2.buffer);
+    a2.set([0xA2, i]); w.setInt32(2, d.t[i], true); w.setUint16(7, d.turns[i], true); a2[9] = i; w.setInt32(10, 60000, true);
+    const a3 = new Uint8Array(18); a3.set([0xA3, i, i]); a3.set(new TextEncoder().encode(n), 3);
+    out.push(a2, a3);
+  });
+  return out;
+}
+function startDemo() {
+  stopDemo(); reset(); live = true;
+  const d = { phase: PH_RUN, cur: 0, t: [60000, 42000, 35000, 18000], turns: [3, 3, 2, 2] };
+  let sec = 0;
+  const send = () => demoPackets(d).forEach(p => handlePacket(p));
+  setStatus('デモを表示しています（「接続」で終わります）');
+  send();
+  demoTimer = setInterval(() => {
+    sec++;
+    if (d.phase === PH_RUN) d.t[d.cur] -= 1000;
+    if (sec % 13 === 10) { d.phase = PH_PAUSE; send(); }
+    if (sec % 13 === 0) { d.phase = PH_RUN; d.turns[d.cur]++; d.cur = (d.cur + 1) % 4; send(); }
+  }, 1000);
+}
+function stopDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; live = false; reset(); render(); } }
+$('demoBtn').onclick = startDemo;
+render();
+</script>
+</body>
+</html>

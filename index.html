@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ボードゲームタイマー 記録ビューアー</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #16181d;
+    --panel: #1f2229;
+    --panel2: #262a33;
+    --border: #333842;
+    --text: #e8e9ec;
+    --sub: #9aa1ad;
+    --accent: #4da6ff;
+    --accent2: #6ee7b7;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    background: var(--panel);
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header h1 {
+    font-size: 16px;
+    margin: 0;
+    font-weight: 600;
+  }
+  #connectBtn {
+    background: var(--accent);
+    color: #06131f;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #connectBtn:active { opacity: 0.8; }
+  #connStatus {
+    font-size: 12px;
+    color: var(--sub);
+    margin-top: 4px;
+  }
+  main {
+    padding: 16px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .progress-wrap {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+  }
+  .progress-wrap.active { display: block; }
+  .progress-bar-bg {
+    background: var(--panel2);
+    border-radius: 6px;
+    height: 8px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress-bar-fill {
+    background: var(--accent);
+    height: 100%;
+    width: 0%;
+    transition: width 0.2s;
+  }
+  .list-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+  }
+  .list-item:active { background: var(--panel2); }
+  .list-item .title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .list-item .meta {
+    font-size: 12px;
+    color: var(--sub);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-block;
+    background: var(--panel2);
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--accent2);
+  }
+  .empty-state {
+    text-align: center;
+    color: var(--sub);
+    padding: 60px 20px;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  #detailView { display: none; }
+  #listView { display: block; }
+  .back-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    margin-bottom: 14px;
+  }
+  .stat-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .stat-card .label {
+    font-size: 11px;
+    color: var(--sub);
+    margin-bottom: 4px;
+  }
+  .stat-card .value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent2);
+  }
+  .chart-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .chart-panel h3 {
+    font-size: 13px;
+    margin: 0 0 10px 0;
+    color: var(--sub);
+    font-weight: 600;
+  }
+  table.player-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  table.player-table th, table.player-table td {
+    padding: 6px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  table.player-table th { color: var(--sub); font-weight: 600; }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .toolbar button {
+    flex: 1;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tabs button {
+    flex:1; padding:10px; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer;
+    background:none; border:1px solid var(--border); color:var(--sub);
+  }
+  .tabs button.active { background:var(--panel2); color:var(--text); border-color:var(--accent); }
+  .stats-scroll { overflow-x:auto; }
+  table.player-table td, table.player-table th { white-space:nowrap; padding:8px 5px; }
+  .player-table td.num, .player-table th.num { text-align:right; }
+  .banner {
+    display:none; align-items:center; justify-content:space-between; gap:10px; font-size:13px;
+    background:#3a2f12; border:1px solid #6b5620; border-radius:10px; padding:10px 14px; margin-bottom:12px;
+  }
+  .plain-btn {
+    background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:8px 14px; border-radius:8px; font-size:13px; cursor:pointer;
+  }
+  .danger-btn { background:none; border:1px solid var(--danger); color:var(--danger); padding:10px 14px; border-radius:8px; font-size:13px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  button:focus-visible, .list-item:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  details.log-details {
+    margin-top: 24px;
+    font-size: 11px;
+    color: var(--sub);
+  }
+  details.log-details summary { cursor: pointer; }
+  #log {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 8px;
+    max-height: 160px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    font-family: monospace;
+    font-size: 10px;
+  }
+  #chartModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0);
+    z-index: 100;
+    padding: 20px;
+    overflow-y: auto;
+    transition: background 0.25s ease;
+    align-items: center;
+    justify-content: center;
+  }
+  #chartModal.active {
+    background: rgba(0,0,0,0.85);
+  }
+  #chartModal .modal-box {
+    max-width: 700px;
+    width: 100%;
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 16px;
+    position: relative;
+    transform: scale(0.3);
+    opacity: 0;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  #chartModal.active .modal-box {
+    transform: scale(1);
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>ボードゲームタイマー 記録ビューアー</h1>
+    <div id="connStatus">未接続</div>
+  </div>
+  <button id="connectBtn">接続</button>
+</header>
+
+<main>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div id="progressText">受信中</div>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+  </div>
+
+  <div id="listView">
+    <div class="tabs">
+      <button id="tabRecords" class="active">記録</button>
+      <button id="tabStats">成績</button>
+    </div>
+    <div class="banner" id="demoBanner"><span>デモの記録を表示しています</span><button class="plain-btn" id="demoClearBtn">デモを消す</button></div>
+    <input type="file" id="importFile" accept=".json" style="display:none;">
+    <div id="listContainer"></div>
+    <div id="statsContainer" style="display:none;"></div>
+    <div class="toolbar" style="margin-top:20px; flex-wrap:wrap;">
+      <button id="csvBtn">CSV</button>
+      <button id="exportBtn">バックアップ</button>
+      <button id="importBtn">復元</button>
+      <button id="clearBtn">全削除</button>
+    </div>
+  </div>
+
+  <div id="detailView">
+    <button class="back-btn" id="backBtn">← 一覧に戻る</button>
+    <div id="detailContainer"></div>
+  </div>
+
+  <p style="font-size:13px; margin-top:20px;"><a href="timer.html" style="color:var(--accent);">ゲーム中の時間を大きく表示する</a></p>
+
+  <details class="log-details">
+    <summary>通信ログ（開発用）</summary>
+    <div id="log">(まだログはありません)</div>
+  </details>
+
+</main>
+
+<div id="chartModal">
+  <div class="modal-box">
+    <button id="closeModalBtn" style="position:absolute; top:12px; right:12px; background:var(--panel2); border:1px solid var(--border); color:var(--text); width:32px; height:32px; border-radius:50%; font-size:16px; cursor:pointer;">✕</button>
+    <h3 id="modalTitle" style="margin:0 0 14px 0; font-size:14px; color:var(--sub);"></h3>
+    <canvas id="modalChart" height="260"></canvas>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// BLE通信部分
+// ============================================================
+const NUS_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_RX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+
+let rxCharacteristic = null;
+let currentDevice = null;
+let receiving = false;
+let batchTime = '';      // 1回の受信でまとめて付ける日時
+let addedCount = 0;      // そのうち新しく保存した件数
+let transferDone = true; // FINまで受け取ったか
+let expectedSize = 0;
+let receivedBytes = [];
+let receivedCount = 0;
+let lastReceivedFp = ''; // OKが届かず送り直された同じ記録を、2回数えないため
+let expectedCount = 0;   // 0 = 件数が分からない
+
+const connectBtn = document.getElementById('connectBtn');
+const connStatusEl = document.getElementById('connStatus');
+const logEl = document.getElementById('log');
+const progressWrap = document.getElementById('progressWrap');
+const progressText = document.getElementById('progressText');
+const progressFill = document.getElementById('progressFill');
+
+function appendLog(text) {
+  const time = new Date().toLocaleTimeString();
+  if (logEl.textContent === '(まだログはありません)') logEl.textContent = '';
+  logEl.textContent += `[${time}] ${text}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function decodeUtf8Trimmed(bytes) {
+  let end = bytes.indexOf(0);
+  if (end === -1) end = bytes.length;
+  return new TextDecoder('utf-8').decode(bytes.slice(0, end));
+}
+
+function parseGameRecord(bytes) {
+  let pos = 0;
+  function readBytes(len) { if (pos + len > bytes.length) throw new Error('長さが足りません'); const b = bytes.slice(pos, pos + len); pos += len; return b; }
+  function readUint8() { return readBytes(1)[0]; }
+  function readInt8() { const v = readBytes(1)[0]; return v > 127 ? v - 256 : v; }
+  function readInt16() { const b = readBytes(2); let v = b[0] | (b[1] << 8); if (v > 32767) v -= 65536; return v; }
+  function readInt32() { const b = readBytes(4); return b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24); }
+
+  const title = decodeUtf8Trimmed(readBytes(32));
+  const gameMode = readUint8();
+  const numPlayers = readUint8();
+  const setMinutes = readUint8();
+  const setSeconds = readUint8();
+  if (numPlayers < 1 || numPlayers > 8) throw new Error('人数が正しくありません');
+
+  const players = [];
+  for (let i = 0; i < numPlayers && i < 8; i++) {
+    const playerTime = readInt32();
+    const turnCount = readInt16();
+    const overCount = readInt8();
+    const score = readInt16();
+    const tc = readUint8();
+    const turnTimeData = [];
+    for (let t = 0; t < tc; t++) turnTimeData.push(readInt16());
+    const playerName = decodeUtf8Trimmed(readBytes(16));
+    const playerSlot = readUint8();
+    players.push({ playerTime, turnCount, overCount, score, turnTimeData, playerName, playerSlot });
+  }
+  if (pos !== bytes.length) throw new Error('長さが合いません');
+  return { title, gameMode, numPlayers, setMinutes, setSeconds, players };
+}
+
+function startBatch(count) {
+  expectedCount = count;
+  receivedCount = 0;
+  addedCount = 0;
+  lastReceivedFp = '';
+  receiving = false;
+  receivedBytes = [];
+  batchTime = new Date().toISOString();
+  transferDone = false;
+}
+
+function showProgress() {
+  progressWrap.classList.add('active');
+  progressText.textContent = expectedCount > 0 ? `受信中 ${receivedCount}/${expectedCount}` : `受信中 ${receivedCount}件`;
+  progressFill.style.width = expectedCount > 0 ? `${Math.min(100, (receivedCount / expectedCount) * 100)}%` : '100%';
+}
+
+// 台から届いた1回分の通知を処理する。
+//   ALL:nnnn=これから送る件数 / REC:nnnn=次のnnnnバイトが記録1件 / FIN=終わり
+//   台は接続した直後に送り始めるので、最初のALLを取りこぼすことがある。
+//   RECは、OKを返すまで2秒おきに送り直されるので、ALLがなくても受け取れる。
+function handleChunk(bytes, sendAck) {
+  if (bytes.length === 8 || bytes.length === 3) {
+    const asText = String.fromCharCode(...bytes);
+    if (/^ALL:\d{4}$/.test(asText)) {
+      startBatch(parseInt(asText.substring(4), 10));
+      appendLog(`受信開始: ${expectedCount} 件予定`);
+      showProgress();
+      return;
+    }
+    if (/^REC:\d{4}$/.test(asText)) {
+      expectedSize = parseInt(asText.substring(4), 10);
+      receivedBytes = [];
+      receiving = true;
+      showProgress();
+      return;
+    }
+    if (asText === 'FIN') {
+      transferDone = true;
+      receiving = false;
+      progressWrap.classList.remove('active');
+      connStatusEl.textContent = `受信完了（${receivedCount}件、うち新しい記録 ${addedCount}件）`;
+      appendLog(connStatusEl.textContent);
+      if (expectedCount > receivedCount) {
+        connStatusEl.textContent += ` ※${expectedCount - receivedCount}件は受け取れませんでした。もう一度送ってください`;
+      }
+      return;
+    }
+  }
+
+  if (bytes[0] === 0xA1 && !receiving) {
+    connStatusEl.textContent = '台がタブレット表示になっています。設定の「データ送信」から送ってください';
+    if (currentDevice && currentDevice.gatt.connected) currentDevice.gatt.disconnect();  // 台の接続は1本だけなので空ける
+    return;
+  }
+  if (!receiving) return;
+  for (const b of bytes) receivedBytes.push(b);
+  if (receivedBytes.length < expectedSize) return;
+
+  receiving = false;
+  let rec;
+  try {
+    rec = parseGameRecord(new Uint8Array(receivedBytes.slice(0, expectedSize)));
+  } catch (e) {
+    appendLog('読めない記録でした（送り直しを待ちます）: ' + e.message);
+    return;  // OKを返さなければ、台が送り直す
+  }
+  // 途中で切れたり中止されたりしても残るように、1件ずつ保存してからOKを返す
+  const fp = recordFingerprint(rec);
+  if (fp !== lastReceivedFp) {
+    try {
+      addedCount += saveRecordsToStorage([rec], batchTime);
+    } catch (e) {
+      appendLog('保存エラー: ' + e);
+      connStatusEl.textContent = '保存できませんでした（ブラウザの保存容量がいっぱいかもしれません）';
+      return;
+    }
+    lastReceivedFp = fp;
+    receivedCount++;
+    showProgress();
+    renderAll();
+  }
+  sendAck();
+}
+
+function sendAck() {
+  if (!rxCharacteristic) return;
+  rxCharacteristic.writeValueWithoutResponse(new TextEncoder().encode('OK'))
+    .catch(e => appendLog('OKの送信エラー: ' + e));
+}
+
+function onDisconnected() {
+  rxCharacteristic = null;
+  receiving = false;
+  receivedBytes = [];
+  progressWrap.classList.remove('active');
+  connectBtn.disabled = false;
+  if (!transferDone) {
+    transferDone = true;
+    connStatusEl.textContent = `途中で切れました（受け取れた ${receivedCount}件は残しています）`;
+  }
+  appendLog('切断されました。');
+}
+
+connectBtn.addEventListener('click', async () => {
+  if (!navigator.bluetooth) {
+    connStatusEl.textContent = 'このブラウザは Bluetooth に対応していません';
+    alert('Android の Chrome か、パソコンの Chrome・Edge で開いてください。\niPhone の Safari は Bluetooth に対応していません。');
+    return;
+  }
+  connectBtn.disabled = true;
+  try {
+    if (currentDevice && currentDevice.gatt.connected) {
+      currentDevice.gatt.disconnect();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      connectBtn.disabled = true;
+    }
+
+    connStatusEl.textContent = 'デバイスを選択してください...';
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [NUS_SERVICE_UUID] }]
+    });
+    currentDevice = device;
+    // 同じ台につなぎ直しても、2重に登録されない（同じ関数なので）
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+
+    connStatusEl.textContent = '接続中...';
+    startBatch(0);
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(NUS_SERVICE_UUID);
+    const [txChar, rxChar] = await Promise.all([
+      service.getCharacteristic(NUS_TX_CHAR_UUID),
+      service.getCharacteristic(NUS_RX_CHAR_UUID)
+    ]);
+    rxCharacteristic = rxChar;
+
+    // 台はすぐ送り始めるので、受け取る用意をしてから通知を始める
+    txChar.addEventListener('characteristicvaluechanged', (event) => {
+      const v = event.target.value;
+      handleChunk(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), sendAck);
+      // 終わったらこちらから切る（つないだままだと、台が次の送信を始められないため）
+      if (transferDone && device.gatt.connected) setTimeout(() => device.gatt.disconnect(), 300);
+    });
+    connStatusEl.textContent = '接続済み: ' + (device.name || '');
+    appendLog('接続しました。');
+    await txChar.startNotifications();
+  } catch (error) {
+    transferDone = true;
+    connectBtn.disabled = false;
+    receiving = false;
+    rxCharacteristic = null;
+    progressWrap.classList.remove('active');
+    if (currentDevice && currentDevice.gatt.connected) currentDevice.gatt.disconnect();
+    connStatusEl.textContent = error.name === 'NotFoundError' ? '未接続（台が選ばれませんでした）' : 'つなげませんでした: ' + error.message;
+    appendLog('エラー: ' + error);
+  }
+});
+
+// ============================================================
+// localStorage 保存・重複判定
+// ============================================================
+const STORAGE_KEY = 'bgTimerRecords';
+
+function loadStoredRecords() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function persistRecords(records) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+function recordFingerprint(rec) {
+  return JSON.stringify(rec);
+}
+
+// 受け取ったときの中身。ページで編集しても変えないので、編集後に同じ記録を受け取っても2つにならない
+function entryFingerprint(entry) {
+  return entry.fp || recordFingerprint(entry.data);
+}
+
+function newId() {
+  return Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+}
+
+function saveRecordsToStorage(newRecords, receivedAt, demo) {
+  let stored = loadStoredRecords();
+  if (!demo) stored = stored.filter(r => !r.demo);  // 本物を受け取ったら、デモは片付ける
+  const known = new Set(stored.map(entryFingerprint));
+
+  let added = 0;
+  for (const rec of newRecords) {
+    const fp = recordFingerprint(rec);
+    if (known.has(fp)) continue;
+    const entry = { id: newId(), receivedAt, data: rec };
+    if (demo) entry.demo = true;
+    stored.push(entry);
+    known.add(fp);
+    added++;
+  }
+
+  stored.sort((a, b) => new Date(b.receivedAt) - new Date(a.receivedAt));
+  persistRecords(stored);
+  return added;
+}
+
+// 復元するファイルの1件を確かめて、決まった形に作り直す（おかしければ null）
+function normalizeEntry(e) {
+  const int = v => { if (!Number.isInteger(v)) throw new Error('数字ではありません'); return v; };
+  const str = v => { if (typeof v !== 'string') throw new Error('文字ではありません'); return v; };
+  try {
+    const d = e.data;
+    if (!Array.isArray(d.players) || d.players.length < 1 || d.players.length > 8) return null;
+    const data = {
+      title: str(d.title), gameMode: int(d.gameMode), numPlayers: d.players.length,
+      setMinutes: int(d.setMinutes), setSeconds: int(d.setSeconds),
+      players: d.players.map(p => ({
+        playerTime: int(p.playerTime), turnCount: int(p.turnCount), overCount: int(p.overCount), score: int(p.score),
+        turnTimeData: p.turnTimeData.map(int), playerName: str(p.playerName), playerSlot: int(p.playerSlot)
+      }))
+    };
+    const t = new Date(e.receivedAt);
+    const entry = { id: newId(), receivedAt: isNaN(t) ? new Date().toISOString() : t.toISOString(), data };
+    if (typeof e.fp === 'string') entry.fp = e.fp;
+    return entry;
+  } catch (err) {
+    return null;
+  }
+}
+
+// ============================================================
+// 一覧画面
+// ============================================================
+const listContainer = document.getElementById('listContainer');
+const listView = document.getElementById('listView');
+const detailView = document.getElementById('detailView');
+const detailContainer = document.getElementById('detailContainer');
+const backBtn = document.getElementById('backBtn');
+
+const MODE_NAMES = { 1: 'リピートタイマー', 2: 'カウントダウン', 3: 'カウントアップ', 4: 'ブリーザー' };
+function playerLabel(p) { return p.playerName || `P${p.playerSlot + 1}`; }
+
+// 順位（台の成績と同じ数え方）: 自分より点が高い人の数+1。全員0点ならスコア未入力として null
+function computeRanks(rec) {
+  if (rec.players.every(p => p.score === 0)) return rec.players.map(() => null);
+  return rec.players.map(p => 1 + rec.players.filter(q => q.score > p.score).length);
+}
+
+const MODE_SHORT = { 1: 'RPT', 2: 'CDN', 3: 'CUP', 4: 'BRT' };
+
+function renderList() {
+  const stored = loadStoredRecords();
+
+  if (stored.length === 0) {
+    listContainer.innerHTML = `<div class="empty-state">まだ記録がありません。<br>タイマーの設定で「データ送信」を選び、「接続待ち...」になったら<br>右上の「接続」を押して「Board」（または BoardGameTimer）を選んでください。<br><br><button class="plain-btn" id="demoBtn">デモの記録で試す</button></div>`;
+    document.getElementById('demoBtn').addEventListener('click', loadDemo);
+    return;
+  }
+
+  let html = '';
+  for (const entry of stored) {
+    const rec = entry.data;
+    const dt = new Date(entry.receivedAt);
+    const dateStr = `${dt.getMonth()+1}/${dt.getDate()} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+
+    // ★ 最多ターン数(参考値)、総プレイ時間(全プレイヤー合算)を求める
+    let maxTurnCount = 0;
+    let totalPlayTime = 0;
+    for (const p of rec.players) {
+      if (p.turnCount > maxTurnCount) maxTurnCount = p.turnCount;
+      totalPlayTime += p.turnTimeData.length > 0 ? p.turnTimeData[p.turnTimeData.length - 1] : 0;
+    }
+
+    const ranks = computeRanks(rec);
+    const winners = rec.players.filter((p, i) => ranks[i] === 1).map(playerLabel).join('・');
+
+    html += `
+      <div class="list-item" data-id="${escapeAttr(entry.id)}" tabindex="0" role="button">
+        <div class="title">${escapeHtml(rec.title)}</div>
+        ${winners ? `<div style="font-size:13px; color:#ffd54f; margin-bottom:4px;">🥇 ${escapeHtml(winners)}</div>` : ''}
+        <div class="meta">
+          <span class="badge">${MODE_SHORT[rec.gameMode] || '?'}</span>
+          <span>${rec.numPlayers}人</span>
+          <span>受信: ${dateStr}</span>
+        </div>
+        <div class="meta" style="margin-top:6px;">
+          <span>ターン数: ${maxTurnCount}</span>
+          <span>総プレイ時間: ${formatSec(totalPlayTime)}</span>
+        </div>
+      </div>`;
+  }
+  listContainer.innerHTML = html;
+
+  listContainer.querySelectorAll('.list-item').forEach(el => {
+    el.addEventListener('click', () => openDetail(el.dataset.id));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') openDetail(el.dataset.id); });
+  });
+}
+
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+function escapeAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+// ============================================================
+// 詳細画面・グラフ
+// ============================================================
+let currentChart = null;
+let miniCharts = [];
+let listScrollY = 0;
+
+function destroyDetailCharts() {
+  if (currentChart) { currentChart.destroy(); currentChart = null; }
+  miniCharts.forEach(c => c.destroy());
+  miniCharts = [];
+}
+
+// スマホの「戻る」で一覧に戻れるように、履歴に1つ積む
+function openDetail(id) {
+  listScrollY = window.scrollY;
+  history.pushState({ detail: id }, '');
+  showDetail(id);
+  window.scrollTo(0, 0);
+}
+
+function closeDetail() {
+  document.getElementById('chartModal').classList.remove('active');
+  document.getElementById('chartModal').style.display = 'none';
+  detailView.style.display = 'none';
+  listView.style.display = 'block';
+  destroyDetailCharts();
+  renderAll();
+  window.scrollTo(0, listScrollY);
+}
+
+window.addEventListener('popstate', (e) => {
+  if (e.state && e.state.detail && loadStoredRecords().some(r => r.id === e.state.detail)) showDetail(e.state.detail);
+  else closeDetail();
+});
+
+function showDetail(id) {
+  const stored = loadStoredRecords();
+  const entry = stored.find(r => r.id === id);
+  if (!entry) return;
+  const rec = entry.data;
+  destroyDetailCharts();
+
+  listView.style.display = 'none';
+  detailView.style.display = 'block';
+
+  const PALETTE = ['#4da6ff', '#6ee7b7', '#ffb347', '#ff6b9d', '#c792ea', '#82e0aa', '#f7dc6f', '#e59866'];
+
+  let totalTurns = 0, totalTime = 0, maxSingleTurn = 0;
+  for (const p of rec.players) {
+    totalTurns += p.turnCount;
+    if (p.turnTimeData.length > 0) totalTime += p.turnTimeData[p.turnTimeData.length - 1];
+    for (let i = 0; i < p.turnTimeData.length; i++) {
+      const single = i === 0 ? p.turnTimeData[0] : p.turnTimeData[i] - p.turnTimeData[i-1];
+      if (single > maxSingleTurn) maxSingleTurn = single;
+    }
+  }
+
+  let html = `
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+      <h2 id="detailTitle" style="margin:0 0 4px 0;">${escapeHtml(rec.title)}</h2>
+      <button id="editToggleBtn" style="background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:6px 12px; border-radius:8px; font-size:12px; cursor:pointer; white-space:nowrap;">編集</button>
+    </div>
+    <div style="color:var(--sub); font-size:13px; margin-bottom:16px;">
+      ${MODE_NAMES[rec.gameMode] || rec.gameMode} ／ ${rec.numPlayers}人 ／ 初期時間 ${rec.setMinutes}:${String(rec.setSeconds).padStart(2,'0')}
+    </div>
+
+    <div id="editPanel" style="display:none; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:16px;">
+      <div style="margin-bottom:10px;">
+        <label style="font-size:12px; color:var(--sub); display:block; margin-bottom:4px;">タイトル</label>
+        <input type="text" id="editTitleInput" value="${escapeAttr(rec.title)}" style="width:100%; padding:8px; border-radius:6px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-size:14px;">
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="font-size:12px; color:var(--sub); display:block; margin-bottom:6px;">スコア</label>
+        ${rec.players.map((p, i) => {
+          const name = p.playerName || `P${p.playerSlot + 1}`;
+          return `<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span style="width:80px; font-size:13px;">${escapeHtml(name)}</span>
+            <input type="number" class="editScoreInput" data-idx="${i}" value="${p.score}" style="flex:1; padding:6px; border-radius:6px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-size:13px;">
+          </div>`;
+        }).join('')}
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="saveEditBtn" style="flex:1; background:var(--accent); color:#06131f; border:none; padding:10px; border-radius:8px; font-weight:600; cursor:pointer;">保存</button>
+        <button id="cancelEditBtn" style="flex:1; background:none; border:1px solid var(--border); color:var(--text); padding:10px; border-radius:8px; cursor:pointer;">キャンセル</button>
+      </div>
+      <button id="deleteRecordBtn" class="danger-btn" style="width:100%; margin-top:16px;">この記録を削除</button>
+    </div>
+
+    <div class="stat-cards">
+      <div class="stat-card"><div class="label">総ターン数</div><div class="value">${totalTurns}</div></div>
+      <div class="stat-card"><div class="label">総プレイ時間</div><div class="value">${formatSec(totalTime)}</div></div>
+      <div class="stat-card"><div class="label">最長思考</div><div class="value">${formatSec(maxSingleTurn)}</div></div>
+    </div>
+
+    <div class="chart-panel">
+      <h3>ターンごとの累計時間推移</h3>
+      <div style="position:relative; height:260px;"><canvas id="turnChart"></canvas></div>
+    </div>
+
+    <div class="chart-panel">
+      <h3>スコア</h3>
+      <div id="scoreRanking"></div>
+    </div>
+
+    <div class="chart-panel">
+      <h3>プレイヤー別データ</h3>
+      <div id="playerStatsGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;"></div>
+    </div>
+
+    <div class="chart-panel">
+      <h3>思考時間のばらつき（平均との差）</h3>
+      <div id="deviationGrid"></div>
+    </div>
+  `;
+
+  detailContainer.innerHTML = html;
+
+  // ★ スコアランキング表示（高い順、1位を金色でハイライト。同点は同じ順位）
+  const rankScoreEl = document.getElementById('scoreRanking');
+  const ranks = computeRanks(rec);
+  const medalIcons = ['🥇', '🥈', '🥉'];
+  const ranked = rec.players
+    .map((p, i) => ({ score: p.score, rank: ranks[i], idx: i, name: playerLabel(p) }))
+    .sort((a, b) => b.score - a.score);
+  const maxScore = Math.max(...ranked.map(x => x.score), 1);
+
+  rankScoreEl.innerHTML = ranks[0] === null
+    ? `<div style="color:var(--sub); font-size:13px;">スコアは入力されていません（「編集」から入れられます）</div>`
+    : ranked.map(p => {
+    const isTop = p.rank === 1;
+    const medal = p.rank <= 3 ? medalIcons[p.rank - 1] : `${p.rank}位`;
+    const barColor = PALETTE[p.idx % PALETTE.length];
+    const barWidth = Math.max(4, (p.score / maxScore) * 100);
+    return `
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:${isTop ? '12px' : '8px'}; ${isTop ? 'background:linear-gradient(90deg,#3a2f12,transparent); border-radius:8px; padding:8px 10px;' : 'padding:2px 10px;'}">
+        <div style="width:32px; text-align:center; font-size:${isTop ? '20px' : '14px'};">${medal}</div>
+        <div style="flex:1;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+            <span style="font-size:${isTop ? '15px' : '13px'}; font-weight:${isTop ? '700' : '500'}; color:${isTop ? '#ffd54f' : 'var(--text)'};">${escapeHtml(p.name)}</span>
+            <span style="font-size:${isTop ? '20px' : '15px'}; font-weight:700; color:${isTop ? '#ffd54f' : 'var(--accent2)'};">${p.score}</span>
+          </div>
+          <div style="background:var(--panel2); border-radius:4px; height:6px; overflow:hidden;">
+            <div style="background:${isTop ? '#ffd54f' : barColor}; height:100%; width:${barWidth}%; border-radius:4px;"></div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // ★ プレイヤー別データを、カード形式で見やすく表示
+  const gridEl = document.getElementById('playerStatsGrid');
+  gridEl.innerHTML = rec.players.map((p, i) => {
+    const name = p.playerName || `P${p.playerSlot + 1}`;
+    const total = p.turnTimeData.length > 0 ? p.turnTimeData[p.turnTimeData.length - 1] : 0;
+    const singleTimes = computeSingleTurnTimes(p);
+    const avgTime = singleTimes.length > 0 ? singleTimes.reduce((a, b) => a + b, 0) / singleTimes.length : 0;
+    const maxTime = singleTimes.length > 0 ? Math.max(...singleTimes) : 0;
+    const minTime = singleTimes.length > 0 ? Math.min(...singleTimes) : 0;
+    const color = PALETTE[i % PALETTE.length];
+    return `
+      <div style="background:var(--panel2); border-radius:10px; padding:12px; border-left:3px solid ${color};">
+        <div style="font-size:13px; font-weight:600; margin-bottom:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(name)}</div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+          <span style="font-size:11px; color:var(--sub);">合計時間</span>
+          <span style="font-size:16px; font-weight:700; color:${color};">${formatSec(total)}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+          <span style="font-size:11px; color:var(--sub);">平均時間</span>
+          <span style="font-size:13px; font-weight:600; color:var(--text);">${avgTime.toFixed(1)}秒</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+          <span style="font-size:11px; color:var(--sub);">最長ターン</span>
+          <span style="font-size:13px; font-weight:600; color:var(--text);">${maxTime}秒</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+          <span style="font-size:11px; color:var(--sub);">最短ターン</span>
+          <span style="font-size:13px; font-weight:600; color:var(--text);">${minTime}秒</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+          <span style="font-size:11px; color:var(--sub);">オーバー</span>
+          <span style="font-size:13px; font-weight:600; color:${p.overCount > 0 ? 'var(--danger)' : 'var(--text)'};">${p.overCount}${p.overCount > 0 ? ' 回' : ''}</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  // ★ 各プレイヤーのターンごとの「実際にかかった時間(秒)」から、平均との差を計算する
+  function computeSingleTurnTimes(p) {
+    const single = [];
+    for (let i = 0; i < p.turnTimeData.length; i++) {
+      single.push(i === 0 ? p.turnTimeData[0] : p.turnTimeData[i] - p.turnTimeData[i - 1]);
+    }
+    return single;
+  }
+
+  const deviationGridEl = document.getElementById('deviationGrid');
+  deviationGridEl.style.display = 'grid';
+  deviationGridEl.style.gridTemplateColumns = 'repeat(auto-fit, minmax(140px, 1fr))';
+  deviationGridEl.style.gap = '8px';
+  deviationGridEl.innerHTML = rec.players.map((p, i) => {
+    const single = computeSingleTurnTimes(p);
+    if (single.length === 0) return '';
+    const avg = single.reduce((a, b) => a + b, 0) / single.length;
+    const color = PALETTE[i % PALETTE.length];
+    const name = p.playerName || `P${p.playerSlot + 1}`;
+    return `
+      <div class="deviationCard" data-idx="${i}" style="background:var(--panel2); border-radius:10px; padding:10px; border-left:3px solid ${color}; cursor:pointer;">
+        <div style="font-size:12px; font-weight:600; margin-bottom:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(name)}</div>
+        <div style="position:relative; height:100px;"><canvas class="deviationMiniChart" data-idx="${i}"></canvas></div>
+      </div>`;
+  }).join('');
+
+  // 小さい偏差グラフ（折れ線）を、プレイヤーごとに描画する
+  rec.players.forEach((p, i) => {
+    const single = computeSingleTurnTimes(p);
+    if (single.length === 0) return;
+    const avg = single.reduce((a, b) => a + b, 0) / single.length;
+    const deviations = single.map(v => v - avg);
+    // 0(平均)を真ん中にして、いちばん大きい差が収まる範囲にする
+    const range = Math.max(5, Math.ceil(Math.max(...deviations.map(Math.abs)) * 1.1 / 5) * 5);
+    const color = PALETTE[i % PALETTE.length];
+    const canvasEl = deviationGridEl.querySelector(`canvas.deviationMiniChart[data-idx="${i}"]`);
+    if (!canvasEl || !window.Chart) return;
+
+    const chart = new Chart(canvasEl.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: single.map((_, t) => `${t + 1}`),
+        datasets: [{
+          data: deviations,
+          borderColor: color,
+          backgroundColor: color + '33',
+          tension: 0,
+          borderWidth: 2,
+          pointRadius: 1.5,
+          pointBackgroundColor: color,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { display: false },
+          y: { min: -range, max: range, ticks: { color: '#9aa1ad', font: { size: 9 }, stepSize: range }, grid: { color: c => c.tick.value === 0 ? '#9aa1ad' : '#333842' } },
+        }
+      }
+    });
+    miniCharts.push(chart);
+
+    const cardEl = deviationGridEl.querySelector(`.deviationCard[data-idx="${i}"]`);
+    cardEl.addEventListener('click', () => openDeviationModal(getPlayerName(p), single, avg, color));
+  });
+
+  function getPlayerName(p) { return p.playerName || `P${p.playerSlot + 1}`; }
+
+  const maxTurns = Math.max(1, ...rec.players.map(p => p.turnTimeData.length));
+  const labels = Array.from({length: maxTurns}, (_, i) => `${i+1}`);
+
+  const datasets = rec.players.map((p, i) => {
+    const name = p.playerName || `P${p.playerSlot + 1}`;
+    return {
+      label: name,
+      data: p.turnTimeData,
+      borderColor: PALETTE[i % PALETTE.length],
+      backgroundColor: PALETTE[i % PALETTE.length] + '33',
+      tension: 0,
+      borderWidth: 2,
+      pointRadius: 2.5,
+      pointHoverRadius: 5,
+      pointBackgroundColor: PALETTE[i % PALETTE.length],
+    };
+  });
+
+  const turnCanvas = document.getElementById('turnChart');
+  if (!window.Chart) {
+    turnCanvas.outerHTML = '<div style="color:var(--sub); font-size:13px;">グラフを表示するには、インターネットにつないで開き直してください</div>';
+  } else currentChart = new Chart(turnCanvas.getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#e8e9ec', font: { size: 11 }, usePointStyle: true, boxWidth: 8, boxHeight: 8 } },
+      },
+      scales: {
+        x: { ticks: { color: '#9aa1ad' }, grid: { color: '#333842' }, title: { display: true, text: 'ターン', color: '#9aa1ad' } },
+        y: { ticks: { color: '#9aa1ad' }, grid: { color: '#333842' }, title: { display: true, text: '累計秒数', color: '#9aa1ad' } },
+      }
+    }
+  });
+
+  // ★ 編集機能の配線
+  const editPanel = document.getElementById('editPanel');
+  document.getElementById('editToggleBtn').addEventListener('click', () => {
+    editPanel.style.display = editPanel.style.display === 'none' ? 'block' : 'none';
+  });
+  document.getElementById('cancelEditBtn').addEventListener('click', () => {
+    editPanel.style.display = 'none';
+  });
+  document.getElementById('saveEditBtn').addEventListener('click', () => {
+    const newTitle = document.getElementById('editTitleInput').value.trim();
+    if (!newTitle) { alert('タイトルを入力してください。'); return; }
+
+    const newScores = {};
+    document.querySelectorAll('.editScoreInput').forEach(input => {
+      const idx = parseInt(input.dataset.idx, 10);
+      const val = parseInt(input.value, 10);
+      newScores[idx] = isNaN(val) ? 0 : val;
+    });
+
+    const allStored = loadStoredRecords();
+    const target = allStored.find(r => r.id === id);
+    if (!target) return;
+
+    target.fp = entryFingerprint(target);  // 受け取ったときの中身を控えておく
+    target.data.title = newTitle;
+    target.data.players.forEach((p, i) => {
+      if (newScores[i] !== undefined) p.score = newScores[i];
+    });
+
+    persistRecords(allStored);
+    showDetail(id); // 編集内容を反映して再描画
+  });
+  document.getElementById('deleteRecordBtn').addEventListener('click', () => {
+    if (!confirm(`「${rec.title}」をこのページから削除します。タイマー側の記録は消えません。よろしいですか？`)) return;
+    persistRecords(loadStoredRecords().filter(r => r.id !== id));
+    history.back();
+  });
+}
+
+let modalChart = null;
+
+function openDeviationModal(playerName, single, avg, color) {
+  if (!window.Chart) return;
+  const modal = document.getElementById('chartModal');
+  const deviations = single.map(v => v - avg);
+  document.getElementById('modalTitle').textContent = `${playerName}（平均 ${avg.toFixed(1)}秒）`;
+
+  if (modalChart) { modalChart.destroy(); modalChart = null; }
+
+  // ★ 先にモーダルを表示状態にし、キャンバスが正しいサイズを持ってから、グラフを作る
+  //   （非表示のままグラフを作ると、後で正しいサイズへ飛ぶように再描画され、
+  //     CSSの拡大アニメーションとは別に「ズレて伸びる」ように見えてしまうため）
+  modal.style.display = 'flex';
+
+  requestAnimationFrame(() => {
+    const ctx = document.getElementById('modalChart').getContext('2d');
+    modalChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: single.map((_, t) => `${t + 1}`),
+        datasets: [{
+          label: '平均との差（秒）',
+          data: deviations,
+          borderColor: color,
+          backgroundColor: color + '33',
+          tension: 0,
+          borderWidth: 2,
+          pointRadius: 2.5,
+          pointHoverRadius: 5,
+          pointBackgroundColor: color,
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#9aa1ad' }, grid: { color: '#333842' }, title: { display: true, text: 'ターン', color: '#9aa1ad' } },
+          y: { ticks: { color: '#9aa1ad' }, grid: { color: c => c.tick.value === 0 ? '#9aa1ad' : '#333842' }, title: { display: true, text: '平均との差（秒）', color: '#9aa1ad' } },
+        }
+      }
+    });
+
+    requestAnimationFrame(() => {
+      modal.classList.add('active');
+    });
+  });
+}
+
+function closeChartModal() {
+  const modal = document.getElementById('chartModal');
+  modal.classList.remove('active');
+  // ★ 縮小アニメーションが終わってから、実際に非表示にする
+  setTimeout(() => {
+    modal.style.display = 'none';
+  }, 250);
+}
+
+document.getElementById('closeModalBtn').addEventListener('click', closeChartModal);
+document.getElementById('chartModal').addEventListener('click', (e) => {
+  if (e.target.id === 'chartModal') closeChartModal();
+});
+
+function formatSec(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}分${s}秒` : `${s}秒`;
+}
+
+backBtn.addEventListener('click', () => history.back());
+
+// ============================================================
+// 成績（台の「成績」と同じ計算）
+// ============================================================
+const statsContainer = document.getElementById('statsContainer');
+
+function computeStats(entries) {
+  const map = new Map();
+  for (const { data: rec } of entries) {
+    const ranks = computeRanks(rec);
+    rec.players.forEach((p, i) => {
+      if (!p.playerName) return;  // 名前のないプレイヤーは数えない
+      if (!map.has(p.playerName)) map.set(p.playerName, { name: p.playerName, games: 0, ranked: 0, wins: 0, rankSum: 0, sec: 0, turns: 0 });
+      const st = map.get(p.playerName);
+      st.games++;
+      if (ranks[i] !== null) {
+        st.ranked++;
+        st.rankSum += ranks[i];
+        if (ranks[i] === 1) st.wins++;
+      }
+      const tc = p.turnTimeData.length;
+      if (tc > 0 && p.turnTimeData[tc - 1] > 0) {
+        st.sec += p.turnTimeData[tc - 1];
+        st.turns += (tc >= 60 && p.turnCount > tc) ? p.turnCount : tc;
+      }
+    });
+  }
+  return [...map.values()].sort((a, b) => b.games - a.games);
+}
+
+function renderStats() {
+  const stats = computeStats(loadStoredRecords());
+  if (stats.length === 0) {
+    statsContainer.innerHTML = `<div class="empty-state">名前の付いたプレイヤーの記録がまだありません。</div>`;
+    return;
+  }
+  statsContainer.innerHTML = `
+    <div class="chart-panel">
+      <div class="stats-scroll"><table class="player-table">
+        <tr><th>名前</th><th class="num">プレイ</th><th class="num">1位</th><th class="num">平均順位</th><th class="num">1ターン平均</th></tr>
+        ${stats.map(st => `<tr>
+          <td style="font-weight:600;">${escapeHtml(st.name)}</td>
+          <td class="num">${st.games}回</td>
+          <td class="num">${st.ranked ? st.wins + '回' : '-'}</td>
+          <td class="num">${st.ranked ? (st.rankSum / st.ranked).toFixed(1) + '位' : '-'}</td>
+          <td class="num">${st.turns ? formatSec(Math.round(st.sec / st.turns)) : '-'}</td>
+        </tr>`).join('')}
+      </table></div>
+      <div style="font-size:11px; color:var(--sub); margin-top:10px;">このページにある記録の集計です。全員0点の記録は、順位に数えません。</div>
+    </div>`;
+}
+
+function selectTab(stats) {
+  document.getElementById('tabRecords').classList.toggle('active', !stats);
+  document.getElementById('tabStats').classList.toggle('active', stats);
+  listContainer.style.display = stats ? 'none' : 'block';
+  statsContainer.style.display = stats ? 'block' : 'none';
+}
+document.getElementById('tabRecords').addEventListener('click', () => selectTab(false));
+document.getElementById('tabStats').addEventListener('click', () => selectTab(true));
+
+function renderAll() {
+  renderList();
+  renderStats();
+  document.getElementById('demoBanner').style.display = loadStoredRecords().some(r => r.demo) ? 'flex' : 'none';
+}
+
+// ============================================================
+// デモ: 台の testdata と同じ12件を、台と同じ形・同じ順番で流す
+// ============================================================
+function buildDemoBytes() {
+  let seed = 12345;
+  const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 16) % n; };
+  const enc = new TextEncoder();
+  const names = ['あかね', 'ゆうた', 'みどり', 'けんじ', 'さくら'];
+  const out = [];
+  for (let g = 0; g < 12; g++) {
+    const n = 2 + rnd(3), start = rnd(5), mode = 1 + rnd(4), scored = g % 4 !== 3;
+    const head = new Uint8Array(36);
+    head.set(enc.encode('てすと' + (g + 1)));
+    head.set([mode, n, 10, 0], 32);
+    const all = [...head];
+    for (let i = 0; i < n; i++) {
+      const unnamed = g === 6 && i === n - 1 && n >= 3;
+      const score = scored ? rnd(50) : 0, tc = 5 + rnd(11);
+      const b = new Uint8Array(27 + tc * 2), v = new DataView(b.buffer);
+      let cum = 0;
+      for (let t = 0; t < tc; t++) { cum += 10 + rnd(81); v.setInt16(10 + t * 2, cum, true); }
+      v.setInt32(0, (mode === 3 ? cum : 600 - cum) * 1000, true);
+      v.setInt16(4, tc, true);
+      v.setInt16(7, score, true);
+      v.setUint8(9, tc);
+      if (!unnamed) b.set(enc.encode(names[(start + i) % 5]), 10 + tc * 2);
+      b[26 + tc * 2] = i;
+      all.push(...b);
+    }
+    out.push(new Uint8Array(all));
+  }
+  return out.reverse();  // 台は新しい記録から送る
+}
+
+function loadDemo() {
+  saveRecordsToStorage(buildDemoBytes().map(parseGameRecord), new Date().toISOString(), true);
+  renderAll();
+}
+document.getElementById('demoClearBtn').addEventListener('click', () => {
+  persistRecords(loadStoredRecords().filter(r => !r.demo));
+  renderAll();
+});
+
+// ============================================================
+// エクスポート / インポート / 全削除
+// ============================================================
+function downloadFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildCsv(entries) {
+  // 名前が = などで始まっても、表計算ソフトで式として動かないようにする
+  const q = v => {
+    let t = String(v);
+    if (typeof v === 'string' && /^[=+\-@]/.test(t)) t = "'" + t;
+    return '"' + t.replace(/"/g, '""') + '"';
+  };
+  const rows = [['タイトル', 'モード', '初期時間', '受信日時', '名前', '順位', 'スコア', 'ターン数', '合計時間(秒)', 'オーバー回数']];
+  for (const { data: rec, receivedAt } of entries) {
+    const ranks = computeRanks(rec);
+    rec.players.forEach((p, i) => rows.push([
+      rec.title, MODE_NAMES[rec.gameMode] || rec.gameMode, `${rec.setMinutes}:${String(rec.setSeconds).padStart(2, '0')}`,
+      new Date(receivedAt).toLocaleString('ja-JP'), playerLabel(p), ranks[i] ?? '', ranks[i] === null ? '' : p.score,
+      p.turnCount, p.turnTimeData.length ? p.turnTimeData[p.turnTimeData.length - 1] : 0, p.overCount
+    ]));
+  }
+  return '\ufeff' + rows.map(row => row.map(q).join(',')).join('\r\n');
+}
+
+document.getElementById('csvBtn').addEventListener('click', () => {
+  const stored = loadStoredRecords();
+  if (stored.length === 0) { alert('書き出す記録がありません。'); return; }
+  downloadFile(`bgtimer_records_${new Date().toISOString().slice(0,10)}.csv`, buildCsv(stored), 'text/csv');
+});
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const stored = loadStoredRecords();
+  if (stored.length === 0) { alert('バックアップする記録がありません。'); return; }
+  downloadFile(`bgtimer_records_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(stored, null, 2), 'application/json');
+});
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('importFile').click();
+});
+
+document.getElementById('importFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const imported = JSON.parse(reader.result);
+      const stored = loadStoredRecords();
+      if (!Array.isArray(imported)) throw new Error('このページのバックアップではありません');
+      const existingFingerprints = new Set(stored.map(entryFingerprint));
+      let added = 0, bad = 0;
+      for (const raw of imported) {
+        if (raw && raw.demo) continue;
+        const entry = normalizeEntry(raw || {});
+        if (!entry) { bad++; continue; }
+        const fp = entryFingerprint(entry);
+        if (existingFingerprints.has(fp)) continue;
+        stored.push(entry);
+        existingFingerprints.add(fp);
+        added++;
+      }
+      stored.sort((a, b) => new Date(b.receivedAt) - new Date(a.receivedAt));
+      persistRecords(stored);
+      renderAll();
+      alert(`${added} 件を読み込みました。` + (bad ? `\n${bad} 件は中身がおかしいので飛ばしました。` : ''));
+    } catch (err) {
+      alert('読み込みに失敗しました: ' + err);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  const n = loadStoredRecords().length;
+  if (n === 0) return;
+  if (!confirm(`このページに保存されている記録 ${n}件を全部削除します。元に戻せません（タイマー側の記録は消えません）。よろしいですか？`)) return;
+  localStorage.removeItem(STORAGE_KEY);
+  renderAll();
+});
+
+// 初期表示（詳細を開いたまま読み込み直したときも、一覧から始める）
+history.replaceState(null, '');
+renderAll();
+</script>
+</body>
+</html>
