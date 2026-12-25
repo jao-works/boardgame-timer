@@ -1130,25 +1130,43 @@ const statsContainer = document.getElementById('statsContainer');
 function computeStats(entries) {
   const map = new Map();
   for (const { data: rec } of entries) {
-    const ranks = computeRanks(rec);
+    const n = rec.players.length;
+    const ranks = n >= 2 ? computeRanks(rec) : rec.players.map(() => null);  // 1人の対局は順位の計算に入れない
+    // 手番の時間（累計の最後の値）とターン数。時間が残っていない人は null
+    const times = rec.players.map(p => {
+      const tc = p.turnTimeData.length, sec = tc > 0 ? p.turnTimeData[tc - 1] : 0;
+      return sec > 0 ? { sec, turns: tc >= 60 && p.turnCount > tc ? p.turnCount : tc } : null;
+    });
+    const timed = times.filter(t => t);
+    const allSec = timed.reduce((a, t) => a + t.sec, 0), allTurns = timed.reduce((a, t) => a + t.turns, 0);
     rec.players.forEach((p, i) => {
       if (!p.playerName) return;  // 名前のないプレイヤーは数えない
-      if (!map.has(p.playerName)) map.set(p.playerName, { name: p.playerName, games: 0, ranked: 0, wins: 0, rankSum: 0, sec: 0, turns: 0 });
+      if (!map.has(p.playerName)) map.set(p.playerName, { name: p.playerName, games: 0, ranked: 0, wins: 0, hitSum: 0, paceSum: 0, paceGames: 0 });
       const st = map.get(p.playerName);
       st.games++;
       if (ranks[i] !== null) {
         st.ranked++;
-        st.rankSum += ranks[i];
+        // 対戦勝率: 順位評価 = 1 - (順位-1)/(人数-1)。同率は占める順位の平均。1対局の満点を840とする整数で足す（タイマーと同じ）
+        const below = rec.players.filter(q => q.score < p.score).length;
+        const same = rec.players.filter(q => q.score === p.score).length - 1;
+        st.hitSum += 420 / (n - 1) * (2 * below + same);
         if (ranks[i] === 1) st.wins++;
       }
-      const tc = p.turnTimeData.length;
-      if (tc > 0 && p.turnTimeData[tc - 1] > 0) {
-        st.sec += p.turnTimeData[tc - 1];
-        st.turns += (tc >= 60 && p.turnCount > tc) ? p.turnCount : tc;
+      // 思考時間: 自分の1ターン平均が、その対局の全員(自分も含む)の1ターン平均より何%長いか。0.01%単位の整数で足す（タイマーと同じ）
+      if (timed.length >= 2 && times[i]) {
+        const num = times[i].sec * allTurns * 10000, den = times[i].turns * allSec;
+        st.paceSum += Math.floor((2 * num + den) / (2 * den)) - 10000;
+        st.paceGames++;
       }
     });
   }
   return [...map.values()].sort((a, b) => b.games - a.games);
+}
+
+function formatPace(st) {
+  if (!st.paceGames) return '-';
+  const a = Math.floor((2 * Math.abs(st.paceSum) + 100 * st.paceGames) / (200 * st.paceGames));
+  return (a === 0 ? '' : st.paceSum < 0 ? '-' : '+') + a + '%';
 }
 
 function renderStats() {
@@ -1160,16 +1178,16 @@ function renderStats() {
   statsContainer.innerHTML = `
     <div class="chart-panel">
       <div class="stats-scroll"><table class="player-table">
-        <tr><th>名前</th><th class="num">プレイ</th><th class="num">1位</th><th class="num">平均順位</th><th class="num">1ターン平均</th></tr>
+        <tr><th>名前</th><th class="num">プレイ</th><th class="num">1位</th><th class="num">対戦勝率</th><th class="num">思考時間</th></tr>
         ${stats.map(st => `<tr>
           <td style="font-weight:600;">${escapeHtml(st.name)}</td>
           <td class="num">${st.games}回</td>
           <td class="num">${st.ranked ? st.wins + '回' : '-'}</td>
-          <td class="num">${st.ranked ? (st.rankSum / st.ranked).toFixed(1) + '位' : '-'}</td>
-          <td class="num">${st.turns ? formatSec(Math.round(st.sec / st.turns)) : '-'}</td>
+          <td class="num">${st.ranked ? (Math.floor((st.hitSum * 1000 + 420 * st.ranked) / (840 * st.ranked)) / 10).toFixed(1) + '%' : '-'}</td>
+          <td class="num">${formatPace(st)}</td>
         </tr>`).join('')}
       </table></div>
-      <div style="font-size:11px; color:var(--sub); margin-top:10px;">このページにある記録の集計です。全員0点の記録は、順位に数えません。</div>
+      <div style="font-size:11px; color:var(--sub); margin-top:10px;">このページにある記録の集計です。全員0点の記録と1人の記録は、順位に数えません。<br>対戦勝率は、一緒に遊んだ相手のうち何割に勝ったかです（50%が真ん中。同点は半分と数えます）。<br>思考時間は、1ターンの平均が、同じゲームの全員の平均よりどれだけ長いかです（+15%なら15%長め、マイナスなら短め）。</div>
     </div>`;
 }
 
