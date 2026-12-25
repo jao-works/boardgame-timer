@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ボードゲームタイマー プレイヤー名の編集</title>
+<style>
+  :root {
+    --bg:#16181d; --panel:#1f2229; --panel2:#262a33; --border:#333842; --text:#e8e9ec; --sub:#9aa1ad;
+    --accent:#4da6ff; --warn:#ffd54f; --danger:#ff6b6b;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; padding-bottom:90px; background:var(--bg); color:var(--text);
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  .wrap { max-width:640px; margin:0 auto; padding:0 14px; }
+  header { background:var(--panel); border-bottom:1px solid var(--border); }
+  header .wrap { display:flex; align-items:center; gap:10px; padding-top:10px; padding-bottom:10px; }
+  #head { flex:1; min-width:0; }
+  #head b { display:block; font-size:16px; }
+  #status { font-size:12px; line-height:1.5; color:var(--sub); }
+  #status::before { content:''; display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:#5b626e; vertical-align:1px; }
+  #status.err { color:var(--danger); }
+  header[data-link=on] #status::before { background:#5fd38d; }
+  header[data-link=wait] #status::before { background:var(--warn); }
+  /* 接続: 青い枠の丸いボタン。つながったら目立たない「切断」になる */
+  #connectBtn { display:flex; align-items:center; gap:6px; padding:9px 16px 9px 12px; border-radius:99px; font-weight:600;
+    color:var(--accent); background:rgba(77,166,255,.12); border-color:rgba(77,166,255,.5); }
+  #connectBtn:hover { background:rgba(77,166,255,.22); }
+  #connectBtn svg { width:16px; height:16px; }
+  header[data-link=on] #connectBtn, header[data-link=wait] #connectBtn { padding-left:16px; color:var(--sub); background:none; border-color:var(--border); font-weight:400; }
+  header[data-link=on] #connectBtn svg, header[data-link=wait] #connectBtn svg { display:none; }
+  button, input, select { font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--border); border-radius:8px; }
+  button { padding:10px 14px; font-size:14px; cursor:pointer; white-space:nowrap; }
+  button.primary { background:var(--accent); color:#06131f; border-color:var(--accent); font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  input, select { width:100%; min-width:0; padding:10px; font-size:16px; }
+  h2 { font-size:16px; margin:24px 0 4px; }
+  .hint { font-size:13px; color:var(--sub); line-height:1.6; margin:0 0 10px; }
+  a { color:var(--accent); }
+  #slots { display:grid; grid-template-rows:repeat(4, auto); grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px 14px; }
+  #slots label { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--sub); }
+  .row { display:grid; grid-template-columns:44px minmax(0,1fr) 52px 64px; gap:8px; align-items:center; padding:5px 0; }
+  .row .fav { padding:8px 0; font-size:18px; line-height:1; color:var(--sub); }
+  .row .fav[aria-pressed=true] { color:var(--warn); }
+  .row .count { font-size:13px; color:var(--sub); text-align:right; }
+  .row .del { padding:10px 0; font-size:13px; }
+  .row.changed input { border-color:var(--accent); }
+  .row.gone input { text-decoration:line-through; opacity:.5; }
+  .row.bad input, #newName.bad { border-color:var(--danger); }
+  .row .why { grid-column:2 / -1; font-size:12px; color:var(--danger); }
+  .why:empty { display:none; }
+  #add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-bottom:4px; }
+  #newWhy { font-size:12px; color:var(--danger); min-height:18px; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:var(--panel); border-top:1px solid var(--border); }
+  footer .wrap { display:flex; align-items:center; gap:10px; padding-top:12px; padding-bottom:12px; }
+  #changes { flex:1; min-width:0; font-size:13px; color:var(--sub); }
+  #changes.err { color:var(--danger); }
+  #welcome { padding-top:28px; line-height:2; font-size:15px; }
+  #welcome .hint { margin-top:16px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header data-link="off"><div class="wrap">
+  <div id="head"><b>プレイヤー名の編集</b><div id="status" role="status">未接続</div></div>
+  <button id="connectBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg><span>接続</span></button>
+</div></header>
+
+<div class="wrap">
+  <div id="welcome">
+    <b>タイマーのプレイヤー名を編集します</b><br>
+    1. タイマーのメニューから設定を開き、「名前編集」を選びます<br>
+    2. 右上の「接続」を押して、「Board」（または BoardGameTimer）を選んで「ペア設定」を押します<br>
+    3. 名前を直して「保存」を押すと、タイマーに書き込まれます<br>
+    <button id="demoBtn" style="margin-top:10px;">デモで試す</button>
+    <p class="hint">Android の Chrome か、パソコンの Chrome・Edge で使えます。<br>iPhone・iPad の Safari や Chrome は Bluetooth に対応していません。<br>
+      <a href="index.html">記録ビューアー</a>　<a href="timer.html">時間を大きく表示</a><br><span id="version"></span></p>
+  </div>
+
+  <div id="editor" hidden>
+    <p class="hint" id="offHint" style="margin-top:14px; color:var(--warn);" hidden>タイマーの設定の「プレイヤー名」がOFFなので、名前は画面に出ません。出すときは、タイマーでONにしてください。</p>
+    <h2>P1〜P8</h2>
+    <p class="hint">使う人を名簿から選びます。ほかの枠にいる人を選ぶと、入れ替わります。</p>
+    <div id="slots"></div>
+    <h2>名簿 <span id="total" style="font-size:13px; color:var(--sub); font-weight:400;"></span></h2>
+    <p class="hint">5文字まで。ひらがな・カタカナ・英数字と - . ! ? &amp; # + @ * / = ( ) が使えます。<br>名前を直しても回数は残りますが、保存済みの記録の名前は変わりません。</p>
+    <div id="add"><input id="newName" placeholder="新しい名前" aria-label="新しい名前" autocomplete="off"><button id="addBtn">追加</button></div>
+    <div id="newWhy"></div>
+    <div id="rows"></div>
+  </div>
+</div>
+
+<footer id="foot" hidden><div class="wrap">
+  <div id="changes"></div>
+  <button id="undoBtn">元に戻す</button>
+  <button id="saveBtn" class="primary">保存</button>
+</div></footer>
+
+<script>
+'use strict';
+// ============================================================
+// タイマーとのやりとり（ファームウェアの「名前編集」のコメントと同じ形。番号 0〜63=名簿 64〜71=P1〜P8）
+//   送る: C1 一覧がほしい / C2 変更1件 / C3 確定（どれも20バイト）
+//   届く: B1 一覧の始まり / B2 1件 / B3 一覧の終わり / B4 返事
+// ============================================================
+const UART_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const UART_RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const UART_TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const ROSTER = 64, SLOTS = 8;
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+// ---------- 名前の決まり（タイマーの nameEditValid() と同じ） ----------
+const tidy = s => s.normalize('NFKC').replace(/\s+/g, '');  // 全角の英数字や半角カナを、タイマーで使う形にそろえる
+function nameProblem(s) {
+  if ([...s].length > 5) return '5文字までです';
+  const bad = [...s].find(c => !/^[ぁ-んァ-ンーA-Za-z0-9\-.!?&#+@*\/=()]$/.test(c));
+  return bad ? '「' + bad + '」は使えません' : '';
+}
+
+// ---------- 編集中の内容 ----------
+let base = null;   // タイマーにある今の内容 { names[72], favs[64], counts[64], namesOn }
+let rows = [];     // 名簿 { idx, name, fav, count, gone, old }  idx=-1 は、まだ番号のない新しい名前
+let slots = [];    // P1〜P8: { row } か { name }（名簿にない名前。空なら ''）
+
+function loadRows() {
+  rows = [];
+  for (let i = 0; i < ROSTER; i++) if (base.names[i]) rows.push({ idx: i, name: base.names[i], old: base.names[i], fav: base.favs[i], count: base.counts[i], gone: false });
+  rows.sort((a, b) => (b.fav - a.fav) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  slots = Array.from({ length: SLOTS }, (_, i) => {
+    const name = base.names[ROSTER + i], row = name && rows.find(r => r.name === name);
+    return row ? { row } : { name };
+  });
+}
+const slotName = s => s.row ? s.row.name : s.name;
+
+function rowProblem(r) {
+  if (r.gone) return '';
+  if (!r.name) return '名前を入れてください（消すときは「削除」）';
+  return nameProblem(r.name) || (rows.some(o => o !== r && !o.gone && o.name === r.name) ? '同じ名前があります' : '');
+}
+
+// 送る変更の一覧。新しい名前は、空いている番号に入れる
+function diff() {
+  const out = [];
+  const free = [];
+  for (let i = 0; i < ROSTER; i++) if (!base.names[i]) free.push(i);
+  for (const r of rows) {
+    if (r.idx < 0) { out.push({ idx: free.length ? free.shift() : -1, name: r.name, fav: r.fav }); continue; }
+    const name = r.gone ? '' : r.name;
+    if (name !== r.old || (!r.gone && r.fav !== base.favs[r.idx])) out.push({ idx: r.idx, name, fav: r.gone ? 0 : r.fav });
+  }
+  slots.forEach((s, i) => { if (slotName(s) !== base.names[ROSTER + i]) out.push({ idx: ROSTER + i, name: slotName(s), fav: 0 }); });
+  return out;
+}
+
+// ---------- 表示 ----------
+let busy = false;
+function setStatus(text, err) { $('status').textContent = text; $('status').className = err ? 'err' : ''; }
+function setButton(text) {
+  $('connectBtn').querySelector('span').textContent = text;
+  document.querySelector('header').dataset.link = text === '接続' ? 'off' : text === '切断' ? 'on' : 'wait';
+}
+
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+
+function renderSlots() {
+  $('slots').replaceChildren(...slots.map((s, i) => {
+    const sel = el('select', {});
+    sel.append(new Option('（なし）', ''));
+    if (!s.row && s.name) sel.append(new Option(s.name + '（名簿にない）', 'x'));
+    rows.forEach((r, n) => { if (r.name && (!r.gone || s.row === r)) sel.append(new Option(r.name + (r.gone ? '（名簿から削除）' : ''), String(n))); });
+    sel.value = s.row ? String(rows.indexOf(s.row)) : s.name ? 'x' : '';
+    sel.disabled = busy;
+    sel.onchange = () => {
+      if (sel.value === '') slots[i] = { name: '' };
+      else if (sel.value !== 'x') {
+        const row = rows[+sel.value], other = slots.findIndex((o, k) => k !== i && o.row === row);
+        if (other >= 0) slots[other] = slots[i];
+        slots[i] = { row };
+      }
+      renderSlots(); renderFoot();
+    };
+    return el('label', {}, 'P' + (i + 1), sel);
+  }));
+}
+
+function renderRows() {
+  $('rows').replaceChildren(...rows.map(r => {
+    const fav = el('button', { className: 'fav', disabled: busy || r.gone });
+    const input = el('input', { value: r.name, autocomplete: 'off', disabled: busy || r.gone, ariaLabel: '名前' });
+    const del = el('button', { className: 'del', textContent: r.gone ? '戻す' : '削除', disabled: busy });
+    r.box = el('div', { className: 'row' }, fav, input, el('div', { className: 'count', textContent: r.idx < 0 ? '新規' : r.count + '回' }), del, el('div', { className: 'why' }));
+    fav.onclick = () => { r.fav = r.fav ? 0 : 1; mark(); renderFoot(); };
+    // 変換の途中で書き換えないよう、文字をそろえるのは確定してから
+    input.oninput = ev => { if (ev.isComposing) return; r.name = tidy(input.value); mark(); renderSlots(); renderFoot(); };
+    input.addEventListener('compositionend', () => { r.name = tidy(input.value); mark(); renderSlots(); renderFoot(); });
+    input.onblur = () => { input.value = r.name; };
+    del.onclick = () => {
+      if (r.idx < 0) { rows.splice(rows.indexOf(r), 1); slots = slots.map(s => s.row === r ? { name: '' } : s); }
+      else r.gone = !r.gone;
+      render();
+    };
+    return r.box;
+  }));
+  mark();
+}
+
+function mark() {
+  for (const r of rows) {
+    const why = rowProblem(r), fav = r.box.querySelector('.fav');
+    fav.textContent = r.fav ? '★' : '☆';
+    fav.setAttribute('aria-pressed', String(!!r.fav));
+    fav.ariaLabel = 'お気に入り';
+    r.box.querySelector('.why').textContent = why;
+    r.box.className = 'row' + (r.gone ? ' gone' : '') + (why ? ' bad' : '')
+      + (r.idx < 0 || r.name !== r.old || r.fav !== base.favs[r.idx] ? ' changed' : '');
+  }
+  $('total').textContent = rows.filter(r => !r.gone).length + ' / ' + ROSTER + '人';
+}
+
+function renderFoot() {
+  if (!base) return;
+  const d = diff(), bad = rows.some(r => rowProblem(r));
+  $('changes').className = '';
+  const full = d.some(c => c.idx < 0);
+  $('changes').textContent = busy ? '保存しています...' : bad ? '赤い枠の名前を直してください'
+    : full ? '名簿がいっぱいです。先に削除だけを保存してください'
+    : d.length ? '変更 ' + d.length + '件' + (link ? '' : '（保存するには接続してください）') : '変更はありません';
+  $('saveBtn').disabled = busy || bad || full || !d.length || !link;
+  $('undoBtn').disabled = busy || !d.length;
+}
+
+function render() {
+  $('welcome').hidden = !!base; $('editor').hidden = $('foot').hidden = !base;
+  if (!base) return;
+  $('offHint').hidden = base.namesOn;
+  $('newName').disabled = $('addBtn').disabled = busy;
+  renderRows(); renderSlots(); renderFoot();
+}
+
+function addName() {
+  const name = tidy($('newName').value);
+  if (!name || busy) return;
+  const why = nameProblem(name) || (rows.some(r => !r.gone && r.name === name) ? '同じ名前があります' : '')
+    || (rows.filter(r => !r.gone).length >= ROSTER ? '名簿は64人までです' : '');
+  $('newWhy').textContent = why; $('newName').classList.toggle('bad', !!why);
+  if (why) return;
+  rows.unshift({ idx: -1, name, old: '', fav: 0, count: 0, gone: false });
+  $('newName').value = '';
+  render();
+  $('newName').focus();
+}
+$('addBtn').onclick = addName;
+$('newName').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing) addName(); });
+$('newName').addEventListener('input', () => { $('newWhy').textContent = ''; $('newName').classList.remove('bad'); });
+$('undoBtn').onclick = () => { loadRows(); render(); };
+
+// ---------- やりとり ----------
+let link = null;      // つながっている間だけ入る { send(bytes), close() }
+let incoming = null;  // 受け取り中の一覧
+let waiting = null;   // 返事待ち { match(bytes), ok, no }
+
+const packet = (...head) => { const b = new Uint8Array(20); b.set(head); return b; };
+function changePacket(c) { const b = packet(0xC2, c.idx, c.fav ? 1 : 0); b.set(enc.encode(c.name).slice(0, 15), 3); return b; }
+
+function expect(match, ms) {
+  return new Promise((ok, no) => {
+    const timer = setTimeout(() => { waiting = null; no(new Error('タイマーから返事がありません')); }, ms);
+    const done = f => v => { clearTimeout(timer); waiting = null; f(v); };
+    waiting = { match, ok: done(ok), no: done(no) };
+  });
+}
+// 送って、返事を待つ。送るのに失敗したら、返事を待たずに終わる
+async function ask(bytes, match, ms) {
+  if (!link) throw new Error('接続が切れました');
+  const answer = expect(match, ms);
+  link.send(bytes).catch(e => { if (waiting) waiting.no(e); });
+  return answer;
+}
+
+function onPacket(b) {
+  if (b[0] === 0xB1) incoming = { names: Array(ROSTER + SLOTS).fill(''), favs: Array(ROSTER).fill(0), counts: Array(ROSTER).fill(0), namesOn: !!(b[2] & 1), got: 0 };
+  else if (b[0] === 0xB2 && incoming && b.length >= 20 && b[1] < ROSTER + SLOTS) {
+    const raw = b.slice(5, 20), end = raw.indexOf(0);
+    incoming.names[b[1]] = dec.decode(end < 0 ? raw : raw.slice(0, end));
+    if (b[1] < ROSTER) { incoming.favs[b[1]] = b[2] ? 1 : 0; incoming.counts[b[1]] = b[3] | b[4] << 8; }
+    incoming.got++;
+  }
+  else if (b[0] === 0xB3 && incoming) incoming.total = b[1];
+  if (waiting && waiting.match(b)) waiting.ok(b);
+}
+
+async function fetchList() {
+  for (let n = 0; ; n++) {
+    incoming = null;
+    await ask(packet(0xC1), b => b[0] === 0xB3, 10000);
+    // 数が合わなければ、取りこぼしがあったので、もう一度もらう
+    if (incoming && incoming.got === incoming.total) return incoming;
+    if (n >= 2) throw new Error('名前の一覧を受け取れませんでした');
+  }
+}
+
+const REASONS = { 1: '変更の一部が届きませんでした。もう一度「保存」を押してください', 2: 'タイマーの保存場所が足りません。古い記録を消してから、もう一度保存してください', 3: '使えない文字が入っています' };
+
+async function save() {
+  const changes = diff();
+  busy = true; render();
+  let failed = '';
+  try {
+    const reply = (type, id) => b => b[0] === 0xB4 && b[1] === type && b[2] === id;
+    await refresh(true);  // 前の送りかけを消し、つないだあとにタイマー側で変わっていないかも確かめる
+    for (const c of changes) {
+      const a = await ask(changePacket(c), reply(0xC2, c.idx), 5000);
+      if (a[3]) throw new Error('「' + c.name + '」: ' + (REASONS[a[3]] || '保存できませんでした'));
+    }
+    const a = await ask(packet(0xC3, changes.length), reply(0xC3, changes.length), 30000);
+    if (a[3]) throw new Error(REASONS[a[3]] || '保存できませんでした');
+    base = await fetchList();
+    loadRows();
+  } catch (e) { failed = e.message; }
+  busy = false; render();
+  setStatus(failed || '保存しました', !!failed);
+  // 上の行はスクロールすると見えないので、結果は下の行にも出す（次に編集すると、変更の件数に戻る）
+  $('changes').textContent = failed || '保存しました'; $('changes').className = failed ? 'err' : '';
+}
+// タイマーの今の内容をもらう。keep: 編集中の内容を残す（タイマー側が変わっていたら、残さず入れ替えて知らせる）
+async function refresh(keep) {
+  const now = await fetchList();
+  const same = base && JSON.stringify(now.names) === JSON.stringify(base.names) && JSON.stringify(now.favs) === JSON.stringify(base.favs);
+  const lost = keep && base && !same && diff().length > 0;
+  const old = base; base = now;
+  if (!(keep && old && same)) loadRows();
+  if (lost) throw new Error('タイマー側の名前が変わっていたので、読み込み直しました。もう一度編集してください');
+}
+$('saveBtn').onclick = save;
+
+// ---------- Bluetooth ----------
+let device = null, session = 0;
+const LIMIT = 15000;
+const closeGatt = d => { try { d.gatt.disconnect(); } catch (e) { /* つながっていない */ } };
+
+function dropped(text, err) {
+  session++;
+  if (link) { const l = link; link = null; l.close(); }
+  if (waiting) waiting.no(new Error('接続が切れました'));
+  setButton('接続'); setStatus(text, err); renderFoot();
+}
+
+async function openTimer(d, alive) {
+  const check = () => { if (!alive()) throw new Error('中止しました'); };
+  const server = await d.gatt.connect(); check();
+  const svc = await server.getPrimaryService(UART_SVC); check();
+  const rx = await svc.getCharacteristic(UART_RX); check();
+  const tx = await svc.getCharacteristic(UART_TX); check();
+  tx.addEventListener('characteristicvaluechanged', ev => {
+    if (!alive()) return;
+    const v = ev.target.value;
+    onPacket(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+  });
+  await tx.startNotifications(); check();
+  return { send: b => rx.writeValueWithResponse(b), close: () => closeGatt(d) };
+}
+
+async function begin(open) {
+  const my = ++session, alive = () => my === session;
+  setButton('中止'); setStatus('つないでいます...');
+  let timer;
+  try {
+    const l = await Promise.race([open(alive), new Promise((_, no) => { timer = setTimeout(() => no(new Error('15秒たってもつながりません')), LIMIT); })]);
+    if (!alive()) { l.close(); return; }
+    link = l;
+    setStatus('名前を読み込んでいます...');
+    await refresh(true);
+    if (!alive()) return;
+    setButton('切断'); setStatus('接続中'); render();
+  } catch (e) {
+    if (!alive()) return;
+    if (link && base) { setButton('切断'); render(); setStatus(e.message, true); return; }
+    if (device) closeGatt(device);
+    dropped('つながりませんでした。タイマーが「名前編集」の画面か見てください [' + e.message + ']', true);
+  } finally { clearTimeout(timer); }
+}
+
+$('connectBtn').onclick = async () => {
+  if (document.querySelector('header').dataset.link !== 'off') {
+    if (busy) return;
+    const d = device; dropped('未接続'); if (d) closeGatt(d);
+    return;
+  }
+  if (demo) { demo = false; base = null; render(); }
+  if (!navigator.bluetooth) { setStatus('このブラウザは Bluetooth に対応していません。Android かパソコンの Chrome で開いてください', true); return; }
+  let d;
+  try { d = await navigator.bluetooth.requestDevice({ filters: [{ services: [UART_SVC] }] }); }
+  catch (e) {
+    if (e.name === 'NotFoundError') setStatus('タイマーが選ばれませんでした。出てこないときは、タイマーが「名前編集」の画面か見てください');
+    else setStatus('つなげませんでした: ' + e.message, true);
+    return;
+  }
+  if (device) device.removeEventListener('gattserverdisconnected', onLost);
+  device = d;
+  device.addEventListener('gattserverdisconnected', onLost);
+  begin(alive => openTimer(d, alive));
+};
+function onLost(ev) { if (ev.target === device && link && !demo) dropped('タイマーと切れました。編集中の内容は残っています', true); }
+addEventListener('pagehide', () => { if (device) closeGatt(device); });
+addEventListener('beforeunload', ev => { if (!demo && base && diff().length) ev.preventDefault(); });
+
+// ============================================================
+// デモ: ページの中に、タイマーの代わりを置く（ファームウェアの nameEditReceive() / nameEditSend() と同じ動き）
+// ============================================================
+let demo = false;
+function fakeTimer(emit) {
+  const t = { names: Array(ROSTER + SLOTS).fill(''), favs: Array(ROSTER).fill(0), counts: Array(ROSTER).fill(0), stage: new Map() };
+  [['あかね', 1, 34], ['ゆうた', 1, 37], ['みどり', 0, 35], ['けんじ', 0, 31], ['さくら', 0, 28], ['はると', 0, 27], ['ひなた', 0, 30], ['れん', 0, 34]]
+    .forEach(([n, f, c], i) => { t.names[i] = n; t.favs[i] = f; t.counts[i] = c; if (i < 4) t.names[ROSTER + i] = n; });
+  t.send = async b => {
+    await new Promise(r => setTimeout(r, 15));
+    if (b[0] === 0xC1) {
+      t.stage.clear();
+      emit(new Uint8Array([0xB1, 1, 1]));
+      let n = 0;
+      t.names.forEach((name, i) => {
+        if (!name) return;
+        const p = new Uint8Array(20); p.set([0xB2, i]);
+        if (i < ROSTER) p.set([t.favs[i], t.counts[i] & 255, t.counts[i] >> 8], 2);
+        p.set(enc.encode(name), 5); emit(p); n++;
+      });
+      emit(new Uint8Array([0xB3, n]));
+    } else if (b[0] === 0xC2) {
+      const raw = b.slice(3, 18), end = raw.indexOf(0), name = dec.decode(end < 0 ? raw : raw.slice(0, end));
+      const bad = nameProblem(name); if (!bad) t.stage.set(b[1], { name, fav: b[2] });
+      emit(new Uint8Array([0xB4, 0xC2, b[1], bad ? 3 : 0]));
+    } else if (b[0] === 0xC3) {
+      const ok = t.stage.size === b[1];
+      if (ok) for (const [i, c] of t.stage) {
+        if (i < ROSTER) { if (!c.name || !t.names[i]) t.counts[i] = 0; t.favs[i] = c.name ? c.fav : 0; }
+        t.names[i] = c.name;
+      }
+      t.stage.clear();
+      emit(new Uint8Array([0xB4, 0xC3, b[1], ok ? 0 : 1]));
+    }
+  };
+  t.close = () => {};
+  return t;
+}
+$('demoBtn').onclick = async () => {
+  demo = true;
+  await begin(async () => fakeTimer(onPacket));
+  setStatus('デモ（タイマーにはつながっていません）');
+};
+
+// ブラウザが古いページを覚えたままのことがあるので、開いたときに新しい版があれば入れ替える（timer.html と同じ）
+async function checkUpdate() {
+  const mine = Date.parse(document.lastModified);
+  try {
+    const res = await fetch(location.href, { cache: 'reload' });
+    const latest = Date.parse(res.headers.get('Last-Modified'));
+    await res.text();
+    if (!res.ok || !(latest > mine) || sessionStorage.getItem('updatedNames') === String(latest)) return;
+    if (base || link || session) return;
+    sessionStorage.setItem('updatedNames', String(latest));
+    location.reload();
+  } catch (e) { /* オフラインなど。今のページのまま使う */ }
+}
+const made = new Date(document.lastModified);
+$('version').textContent = '更新: ' + (made.getMonth() + 1) + '/' + made.getDate() + ' ' + made.getHours() + ':' + String(made.getMinutes()).padStart(2, '0');
+checkUpdate();
+</script>
+</body>
+</html>

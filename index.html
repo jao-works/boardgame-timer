@@ -32,9 +32,6 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    position: sticky;
-    top: 0;
-    z-index: 10;
   }
   header h1 {
     font-size: 16px;
@@ -42,16 +39,29 @@
     font-weight: 600;
   }
   #connectBtn {
-    background: var(--accent);
-    color: #06131f;
-    border: none;
-    padding: 10px 16px;
-    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    margin-left: 10px;
+    white-space: nowrap;
+    background: rgba(77,166,255,.12);
+    color: var(--accent);
+    border: 1px solid rgba(77,166,255,.5);
+    padding: 9px 16px 9px 12px;
+    border-radius: 99px;
+    font: inherit;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
   }
-  #connectBtn:active { opacity: 0.8; }
+  #connectBtn:hover { background: rgba(77,166,255,.22); }
+  #connectBtn:disabled { color: var(--sub); background: none; border-color: var(--border); cursor: default; }
+  #connectBtn svg { width: 16px; height: 16px; }
+  /* 状態の点: 灰=未接続 黄=つないでいる途中 緑=接続中（names.html・timer.html と同じ） */
+  #connStatus::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #5b626e; vertical-align: 1px; }
+  header[data-link=wait] #connStatus::before { background: #ffd54f; }
+  header[data-link=on] #connStatus::before { background: #5fd38d; }
   #connStatus {
     font-size: 12px;
     color: var(--sub);
@@ -265,12 +275,12 @@
 </head>
 <body>
 
-<header>
+<header data-link="off">
   <div>
-    <h1>ボードゲームタイマー 記録ビューアー</h1>
+    <h1>記録ビューアー</h1>
     <div id="connStatus">未接続</div>
   </div>
-  <button id="connectBtn">接続</button>
+  <button id="connectBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg><span>接続</span></button>
 </header>
 
 <main>
@@ -302,7 +312,7 @@
     <div id="detailContainer"></div>
   </div>
 
-  <p style="font-size:13px; margin-top:20px;"><a href="timer.html" style="color:var(--accent);">ゲーム中の時間を大きく表示する</a></p>
+  <p style="font-size:13px; margin-top:20px;"><a href="timer.html" style="color:var(--accent); display:inline-block;">ゲーム中の時間を大きく表示する</a>　<a href="names.html" style="color:var(--accent); display:inline-block;">プレイヤー名を編集する</a></p>
 
   <details class="log-details">
     <summary>通信ログ（開発用）</summary>
@@ -341,6 +351,7 @@ let expectedCount = 0;   // 0 = 件数が分からない
 
 const connectBtn = document.getElementById('connectBtn');
 const connStatusEl = document.getElementById('connStatus');
+const setLink = state => { document.querySelector('header').dataset.link = state; };  // off / wait / on
 const logEl = document.getElementById('log');
 const progressWrap = document.getElementById('progressWrap');
 const progressText = document.getElementById('progressText');
@@ -483,6 +494,7 @@ function sendAck() {
 }
 
 function onDisconnected() {
+  setLink('off');
   rxCharacteristic = null;
   receiving = false;
   receivedBytes = [];
@@ -510,6 +522,7 @@ connectBtn.addEventListener('click', async () => {
     }
 
     connStatusEl.textContent = 'デバイスを選択してください...';
+    setLink('wait');
     const device = await navigator.bluetooth.requestDevice({
       filters: [{ services: [NUS_SERVICE_UUID] }]
     });
@@ -535,10 +548,12 @@ connectBtn.addEventListener('click', async () => {
       if (transferDone && device.gatt.connected) setTimeout(() => device.gatt.disconnect(), 300);
     });
     connStatusEl.textContent = '接続済み: ' + (device.name || '');
+    setLink('on');
     appendLog('接続しました。');
     await txChar.startNotifications();
   } catch (error) {
     transferDone = true;
+    setLink('off');
     connectBtn.disabled = false;
     receiving = false;
     rxCharacteristic = null;
