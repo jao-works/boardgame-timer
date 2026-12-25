@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ボードゲームタイマー 使い方</title>
+<style>
+  :root {
+    --bg:#16181d; --panel:#1f2229; --panel2:#262a33; --border:#333842; --text:#e8e9ec; --sub:#9aa1ad; --accent:#4da6ff;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; padding-bottom:40px; background:var(--bg); color:var(--text); line-height:1.6;
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  .wrap { max-width:640px; margin:0 auto; padding:0 14px; }
+  h1 { font-size:18px; margin:14px 0 2px; }
+  h2 { font-size:16px; margin:16px 0 6px; }
+  h2 small { margin-left:8px; font-size:12px; font-weight:400; color:var(--sub); }
+  .hint { margin:0; font-size:13px; color:var(--sub); }
+  #top { display:flex; align-items:center; gap:18px; margin-top:10px; }
+  #top svg { flex:none; width:132px; }
+  #top p { margin:0; font-size:15px; }
+  #top .line { fill:none; stroke:var(--text); stroke-width:.6; }
+  #top .gray { fill:#8b919c; }
+  #top .led { fill:#ffd23f; }
+  #top text { font-size:5.4px; font-weight:600; text-anchor:middle; fill:#16181d; }
+  #top text.big { font-size:9px; fill:var(--text); }
+  #top text.note { font-size:3.4px; font-weight:400; fill:var(--sub); }
+  /* ボタンの早見表: 1行 = ボタン・短押し・長押し */
+  table.keys { width:100%; border-collapse:separate; border-spacing:0 5px; table-layout:fixed; }
+  .keys th { padding:0 10px; font-size:12px; font-weight:400; text-align:left; color:var(--sub); }
+  .keys th:first-child { width:52px; }
+  .keys td { padding:9px 10px; background:var(--panel); font-size:15px; line-height:1.35; }
+  .keys td:first-child { padding:9px 0 9px 10px; border-radius:10px 0 0 10px; }
+  .keys td:last-child { border-radius:0 10px 10px 0; color:var(--sub); }
+  .keys tr.main td { background:rgba(77,166,255,.16); font-weight:600; }
+  kbd { display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:30px; padding:0 8px; border-radius:99px;
+    background:var(--panel2); border:1px solid #4a5160; font:600 15px/1 inherit; font-family:inherit; }
+  p kbd, li kbd { min-width:22px; height:22px; padding:0 6px; font-size:12px; vertical-align:1px; }
+  details { margin-top:8px; background:var(--panel); border-radius:10px; }
+  summary { padding:12px 14px; font-size:15px; font-weight:600; cursor:pointer; }
+  details > div { padding:0 14px 14px; font-size:14px; }
+  ol, ul { margin:0; padding-left:20px; }
+  li { margin:5px 0; }
+  details h3 { margin:14px 0 2px; font-size:14px; }
+  details h3:first-child { margin-top:0; }
+  details p { margin:10px 0 0; }
+  dl { margin:0; }
+  dt { margin-top:8px; font-weight:600; }
+  dd { margin:0; color:var(--sub); }
+  a { color:var(--accent); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ボードゲームタイマーの使い方</h1>
+  <div id="top">
+    <!-- ケースの実寸(45×65mm)に合わせた略図。1目盛り=1mm -->
+    <svg viewBox="-1 -1 47 67" role="img" aria-label="タイマーの正面。上に画面、その下の中央にLED、左がBボタン、右がAボタン、下の大きい丸がCボタン">
+      <rect class="line" x="0" y="0" width="45" height="65" rx="4"/>
+      <rect class="line" x="9.5" y="6" width="26" height="14.5"/>
+      <circle class="led" cx="22.5" cy="29" r="2.3"/>
+      <circle class="gray" cx="8" cy="36.5" r="4"/><text x="8" y="38.4">B</text>
+      <circle class="gray" cx="37" cy="36.5" r="4"/><text x="37" y="38.4">A</text>
+      <circle class="line" cx="22.5" cy="49.5" r="10.5"/><text class="big" x="22.5" y="52.6">C</text>
+      <text class="note" x="22.5" y="14.6">画面</text>
+      <text class="note" x="26.3" y="30.2" style="text-anchor:start">LED</text>
+    </svg>
+    <p>自分の番が終わったら、大きい <kbd>C</kbd> を押すだけです。<br><span class="hint">長押しは約1秒です。</span></p>
+  </div>
+
+  <h2>ゲーム中</h2>
+  <table class="keys">
+    <tr><th aria-label="ボタン"></th><th>短く押す</th><th>長押し</th></tr>
+    <tr class="main"><td><kbd>C</kbd></td><td>次の人へ</td><td></td></tr>
+    <tr><td><kbd>B</kbd></td><td>一時停止</td><td>ゲームを終わる</td></tr>
+    <tr><td><kbd>A</kbd></td><td>表示を切り替える</td><td>ランダムに1人選ぶ</td></tr>
+  </table>
+
+  <h2>一時停止中<small>PAUSE</small></h2>
+  <table class="keys">
+    <tr><th aria-label="ボタン"></th><th>短く押す</th><th>長押し</th></tr>
+    <tr class="main"><td><kbd>B</kbd></td><td>再開</td><td>設定を開く</td></tr>
+    <tr><td><kbd>C</kbd></td><td>次の人を選び直す</td><td>逆回りにする</td></tr>
+    <tr><td><kbd>A</kbd></td><td>順番を並べ替える</td><td></td></tr>
+  </table>
+
+  <h2>もっとくわしく</h2>
+
+  <details>
+    <summary>ゲームを始める</summary>
+    <div>
+      <ol>
+        <li>モードを選ぶ（<kbd>A</kbd> <kbd>B</kbd> で動かして <kbd>C</kbd> で決定）</li>
+        <li>人数を決める（<kbd>A</kbd> で増やす、<kbd>B</kbd> で減らす、<kbd>C</kbd> で決定）</li>
+        <li>時間を決める（押し続けると速く変わる。最後の <kbd>C</kbd> でゲーム開始）</li>
+      </ol>
+      <p>人数と時間の画面では、<kbd>C</kbd> の長押しで1つ前に戻れます。</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>4つのモードの違い</summary>
+    <div>
+      <dl>
+        <dt>Repeat Timer</dt><dd>1ターンごとの制限時間。番が終わると元の時間に戻る</dd>
+        <dt>Count Down</dt><dd>1人ずつの持ち時間。使った分だけ減っていく</dd>
+        <dt>Count Up</dt><dd>使った時間を数えていく。目標時間も決められる</dd>
+        <dt>Breather Timer</dt><dd>持ち時間に、番が終わるたびボーナスの秒数が足される（上限あり）</dd>
+      </dl>
+    </div>
+  </details>
+
+  <details>
+    <summary>順番を並べ替える</summary>
+    <div>
+      <ol>
+        <li>一時停止中に <kbd>A</kbd> を押す</li>
+        <li><kbd>A</kbd> <kbd>B</kbd> で人を選び、新しい順番どおりに <kbd>C</kbd> を押していく</li>
+        <li>全員選ぶと決まる</li>
+      </ol>
+      <p>まちがえたら <kbd>C</kbd> の長押しで1つ戻す。やめるときは <kbd>B</kbd> の長押し。</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>ゲームを終えて記録する</summary>
+    <div>
+      <ol>
+        <li>ゲーム中に <kbd>B</kbd> を長押しし、<kbd>A</kbd> で YES にして <kbd>C</kbd></li>
+        <li>「記録しますか？」も、残すなら YES にして <kbd>C</kbd></li>
+        <li><kbd>A</kbd> で結果の画面へ進む</li>
+        <li>結果の画面で <kbd>C</kbd> を押したまま <kbd>A</kbd> を押して離すと、点数を入れられる</li>
+        <li><kbd>B</kbd> の長押しでメニューに戻る</li>
+      </ol>
+    </div>
+  </details>
+
+  <details>
+    <summary>スマホやパソコンとつなぐ</summary>
+    <div>
+      <p class="hint">Android の Chrome か、パソコンの Chrome・Edge で使えます。iPhone・iPad の Safari や Chrome では使えません。</p>
+      <p>どれも、タイマーの準備をしてから、ページの「接続」を押して「Board」を選びます。設定は、モードを選ぶ画面で <kbd>B</kbd> を長押しすると開きます。</p>
+      <h3><a href="timer.html">時間を大きく表示する</a></h3>
+      <ul><li>設定の「タブレット」を <kbd>C</kbd> で「待ち」にし、<kbd>B</kbd> の長押しで設定を出る</li><li>つながったら、いつもどおりゲームを始める</li></ul>
+      <h3><a href="index.html">記録を見る</a></h3>
+      <ul><li>設定の「データ送信」→「すべて送信」で「接続待ち...」にする</li></ul>
+      <h3><a href="names.html">プレイヤー名を編集する</a></h3>
+      <ul><li>設定の「名前編集」を開いておく</li></ul>
+    </div>
+  </details>
+</div>
+</body>
+</html>
