@@ -77,6 +77,15 @@
   .p.neg .t { color:var(--danger); }
   .p .s { font-size:min(2.4vh, 2.6vw); color:var(--sub); }
   .p .o { color:var(--danger); font-weight:700; }
+  /* 色を選ぶ: 名前を押している間だけ、その上に8色を出す */
+  .p { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:pointer; }
+  #picker { position:fixed; z-index:3; display:none; padding:6px; background:var(--panel); border:1px solid var(--border); border-radius:99px; box-shadow:0 6px 18px rgba(0,0,0,.5); pointer-events:none; }
+  #picker.open { display:flex; }
+  #picker i { flex:1; aspect-ratio:1; margin:3px; border-radius:50%; background:var(--c); transition:transform .1s ease; }
+  #picker i.mine { box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+  #picker i.pick { transform:translateY(-95%) scale(2.1); box-shadow:0 0 0 2px var(--text); position:relative; z-index:1; }
+  #picker i.pick:first-child { transform:translate(30%, -95%) scale(2.1); }  /* 端の色が画面の外に欠けないように */
+  #picker i.pick:last-child { transform:translate(-30%, -95%) scale(2.1); }
   @media (orientation:portrait) {
     .p .n { font-size:min(2.6vh, 4vw, 17cqw); } .p .t { font-size:min(4.4vh, 6.5vw, 25cqw); } .p .s { font-size:min(1.8vh, 3vw); }
   }
@@ -112,7 +121,7 @@
     1. タイマーの設定で「タブレット」を押して、「待ち」にします<br>
     2. 右上の「接続」を押して、「Board」（または BoardGameTimer）を選んで「ペア設定」を押します<br>
     3. ゲームを始めると、ここに時間が出ます<br>
-    （画面をタップすると「全画面」「切断」が出ます）
+    （画面をタップすると「全画面」「切断」が出ます。下の名前を押したまま指を動かすと、色を変えられます）
   </div>
   <button id="demoBtn">デモを見る</button>
   <div style="font-size:12px;">Android の Chrome か、パソコンの Chrome・Edge で使えます。<br>iPhone・iPad の Safari や Chrome は Bluetooth に対応していません。<br><a href="index.html" style="color:var(--accent);">記録ビューアーを開く</a>　<a href="names.html" style="color:var(--accent);">プレイヤー名を編集する</a><br><span id="version"></span></div>
@@ -126,6 +135,7 @@
   </div>
   <div id="players"></div>
 </div>
+<div id="picker"></div>
 
 <script>
 'use strict';
@@ -136,7 +146,8 @@
 // ============================================================
 const UART_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const UART_TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-const COLORS = ['#4da6ff', '#6ee7b7', '#ffb347', '#ff6b9d', '#c792ea', '#82e0aa', '#f7dc6f', '#e59866'];
+// ミープルらしい色: 赤 青 黄 緑 オレンジ 紫 白 ピンク（黒は、暗い背景で名前が読めないので入れない）
+const COLORS = ['#f0524f', '#3f8efc', '#ffd23f', '#3fb950', '#ff8c2b', '#a874e8', '#f2efe6', '#ff8fc0'];
 const PH_IDLE = 0, PH_RUN = 1, PH_PAUSE = 2, PH_END = 3, PH_BYE = 4;
 const MODE_COUNTUP = 3;
 
@@ -227,7 +238,13 @@ function fmt(ms) {
   return (neg ? '-' : '') + (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + ss;
 }
 const label = p => (state.useNames && names[p.slot]) || 'P' + (p.slot + 1);
-const color = p => COLORS[p.slot % 8];  // 席ではなく人の色（並べ替えても変わらない）
+// 枠（P1〜P8）ごとの色の番号。いつも8色を1つずつ使う（選んだ色をほかの枠が使っていたら入れ替える）。このブラウザに残す
+let slotColors = [0, 1, 2, 3, 4, 5, 6, 7];
+try {
+  const saved = JSON.parse(localStorage.getItem('bgTimerColors'));
+  if (Array.isArray(saved) && saved.length === 8 && slotColors.every(c => saved.includes(c))) slotColors = saved;
+} catch (e) { /* 残っていない。最初の色のまま */ }
+const color = p => COLORS[slotColors[p.slot % 8]];  // 席ではなく人の色（並べ替えても変わらない）
 
 const lowScreen = matchMedia('(orientation:landscape) and (max-height:500px)');  // スマホの横向き（CSSと同じ条件）
 
@@ -236,7 +253,7 @@ function render(now = performance.now()) {
   $('welcome').style.display = inGame ? 'none' : 'flex';
   $('game').style.display = inGame ? 'flex' : 'none';
   document.body.classList.toggle('playing', !!inGame);
-  if (!inGame) return;
+  if (!inGame) { endPick(false); return; }
 
   const cur = players[state.current], t = currentTime(now);
   const times = players.slice(0, state.count).map((p, i) => i === state.current ? t : p.time);
@@ -335,6 +352,55 @@ async function keepAwake() {
 }
 function letSleep() { wantAwake = false; if (wakeLock) wakeLock.release().catch(() => {}); wakeLock = null; }
 document.addEventListener('visibilitychange', () => { if (wantAwake) keepAwake(); });
+
+// ============================================================
+// 色を選ぶ: 下の名前を押す → 上に8色 → 押したまま左右に動かす → 離すと決定（動かさずに離すか、上に大きく外すとやめる）
+// ============================================================
+let picking = null;  // { id: 指の番号, slot, x, y: 押した場所, moved: 動かし始めたか, index: 選んでいる色(-1=なし) }
+$('picker').append(...COLORS.map(c => { const i = document.createElement('i'); i.style.setProperty('--c', c); return i; }));
+
+function movePick(x, y) {
+  const b = $('picker').getBoundingClientRect();
+  // 指が名前の上にあっても、左右の位置だけで選べる。押しただけでは選ばない
+  if (Math.hypot(x - picking.x, y - picking.y) > 8) picking.moved = true;
+  const inside = picking.moved && y > b.top - 70 && x > b.left - 40 && x < b.right + 40;
+  picking.index = inside ? Math.max(0, Math.min(7, Math.floor((x - b.left - 6) / (b.width - 12) * 8))) : -1;
+  [...$('picker').children].forEach((el, i) => {
+    el.classList.toggle('pick', i === picking.index);
+    el.classList.toggle('mine', i === slotColors[picking.slot]);
+  });
+}
+function endPick(apply) {
+  if (!picking) return;
+  const { slot, index } = picking;
+  picking = null;
+  $('picker').className = '';
+  if (!apply || index < 0 || index === slotColors[slot]) return;
+  const other = slotColors.indexOf(index);
+  slotColors[other] = slotColors[slot];
+  slotColors[slot] = index;
+  try { localStorage.setItem('bgTimerColors', JSON.stringify(slotColors)); } catch (e) { /* 残せなくても、今の表示は変わる */ }
+  render();
+}
+$('players').addEventListener('pointerdown', ev => {
+  const tile = ev.target.closest('.p');
+  if (!tile || !ev.isPrimary || ev.button !== 0) return;  // 2本目の指は無視。前の分が残っていても、押し直せばやり直せる
+  const t = tile.getBoundingClientRect(), box = $('picker'), w = Math.min(innerWidth - 16, 400);
+  picking = { id: ev.pointerId, slot: players[[...$('players').children].indexOf(tile)].slot % 8, x: ev.clientX, y: ev.clientY, moved: false, index: -1 };
+  $('players').setPointerCapture(ev.pointerId);
+  box.className = 'open';
+  box.style.width = w + 'px';
+  box.style.left = Math.max(8, Math.min(innerWidth - w - 8, t.left + t.width / 2 - w / 2)) + 'px';
+  box.style.top = Math.max(60, t.top - box.offsetHeight - 10) + 'px';
+  movePick(ev.clientX, ev.clientY);
+});
+$('players').addEventListener('pointermove', ev => { if (picking && ev.pointerId === picking.id) movePick(ev.clientX, ev.clientY); });
+$('players').addEventListener('pointerup', ev => { if (picking && ev.pointerId === picking.id) { movePick(ev.clientX, ev.clientY); endPick(true); } });
+$('players').addEventListener('pointercancel', () => endPick(false));
+$('players').addEventListener('lostpointercapture', () => endPick(false));  // 離した合図が届かなかったとき
+$('players').addEventListener('contextmenu', ev => ev.preventDefault());  // 長押しのメニューを出さない
+$('players').addEventListener('click', ev => ev.stopPropagation());       // 色を選んだあとに、上のボタンを出さない
+addEventListener('resize', () => endPick(false));
 
 $('game').onclick = () => document.body.classList.contains('bar') ? hideBar() : showBar();
 addEventListener('keydown', () => { if (!document.body.classList.contains('bar')) showBar(); });
