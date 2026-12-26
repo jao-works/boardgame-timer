@@ -21,12 +21,17 @@
   #top { display:flex; align-items:center; gap:18px; margin-top:10px; }
   #top svg { flex:none; width:132px; }
   #top p { margin:0; font-size:15px; }
-  #top .line { fill:none; stroke:var(--text); stroke-width:.6; }
-  #top .gray { fill:#8b919c; }
+  #top .body { fill:#e0d6b8; }
+  #top .screen { fill:#16181d; }
+  #top circle { stroke:#16181d; stroke-width:.6; }
+  #top .gray { fill:#949494; }
+  #top .red { fill:#d9363e; }
   #top .led { fill:#ffd23f; }
   #top text { font-size:5.4px; font-weight:600; text-anchor:middle; fill:#16181d; }
-  #top text.big { font-size:9px; fill:var(--text); }
-  #top text.note { font-size:3.4px; font-weight:400; fill:var(--sub); }
+  #top text.big { font-size:9px; fill:#000; }
+  #top text.note { font-size:3.4px; font-weight:400; fill:#5b5b57; }
+  #top text.oled { font-family:Consolas, "Roboto Mono", Menlo, monospace; text-anchor:start; fill:#e8e9ec; }
+  #top .cell { fill:#e8e9ec; stroke:#e8e9ec; stroke-width:.3; }
   /* ボタンの早見表: 1行 = ボタン・短押し・長押し */
   table.keys { width:100%; border-collapse:separate; border-spacing:0 5px; table-layout:fixed; }
   .keys th { padding:0 10px; font-size:12px; font-weight:400; text-align:left; color:var(--sub); }
@@ -58,14 +63,16 @@
   <h1>ボードゲームタイマーの使い方</h1>
   <div id="top">
     <!-- ケースの実寸(45×65mm)に合わせた略図。1目盛り=1mm -->
-    <svg viewBox="-1 -1 47 67" role="img" aria-label="タイマーの正面。上に画面、その下の中央にLED、左がBボタン、右がAボタン、下の大きい丸がCボタン">
-      <rect class="line" x="0" y="0" width="45" height="65" rx="4"/>
-      <rect class="line" x="9.5" y="6" width="26" height="14.5"/>
+    <svg viewBox="-1 -1 47 67" role="img" aria-label="タイマーの正面。上に残り時間の画面、その下の中央にLED、左がBボタン、右がAボタン、下の大きい丸がCボタン">
+      <rect class="body" x="0" y="0" width="45" height="65" rx="4"/>
+      <rect class="screen" x="9.5" y="6" width="26" height="14.5"/>
       <circle class="led" cx="22.5" cy="29" r="2.3"/>
       <circle class="gray" cx="8" cy="36.5" r="4"/><text x="8" y="38.4">B</text>
       <circle class="gray" cx="37" cy="36.5" r="4"/><text x="37" y="38.4">A</text>
-      <circle class="line" cx="22.5" cy="49.5" r="10.5"/><text class="big" x="22.5" y="52.6">C</text>
-      <text class="note" x="22.5" y="14.6">画面</text>
+      <circle class="red" cx="22.5" cy="49.5" r="10.5"/><text class="big" x="22.5" y="52.6">C</text>
+      <text class="oled" x="10.6" y="9.5" style="font-size:2.8px">P1</text>
+      <path class="cell" d="M31.2 7.6h2.6v1.7h-2.6z"/>
+      <text class="oled" x="11.2" y="17.8" style="font-size:7.6px" textLength="22.6" lengthAdjust="spacingAndGlyphs">05:00</text>
       <text class="note" x="26.3" y="30.2" style="text-anchor:start">LED</text>
     </svg>
     <p>自分の番が終わったら、大きい <kbd>C</kbd> を押すだけです。<br><span class="hint">長押しは約1秒です。</span></p>
