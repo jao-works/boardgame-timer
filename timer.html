@@ -121,7 +121,7 @@
     1. タイマーの設定で「タブレット」を押して、「待ち」にします<br>
     2. 右上の「接続」を押して、「Board」（または BoardGameTimer）を選んで「ペア設定」を押します<br>
     3. ゲームを始めると、ここに時間が出ます<br>
-    （画面をタップすると「全画面」「切断」が出ます。下の名前を押したまま指を動かすと、色を変えられます）
+    （画面をタップすると「全画面」「切断」が出ます。下の名前を長押ししたまま指を動かすと、色を変えられます）
   </div>
   <button id="demoBtn">デモを見る</button>
   <div style="font-size:12px;">Android の Chrome か、パソコンの Chrome・Edge で使えます。<br>iPhone・iPad の Safari や Chrome は Bluetooth に対応していません。<br><a href="index.html" style="color:var(--accent);">記録ビューアーを開く</a>　<a href="names.html" style="color:var(--accent);">プレイヤー名を編集する</a>　<a href="guide.html" style="color:var(--accent);">使い方</a><br><span id="version"></span></div>
@@ -354,12 +354,18 @@ function letSleep() { wantAwake = false; if (wakeLock) wakeLock.release().catch(
 document.addEventListener('visibilitychange', () => { if (wantAwake) keepAwake(); });
 
 // ============================================================
-// 色を選ぶ: 下の名前を押す → 上に8色 → 押したまま左右に動かす → 離すと決定（動かさずに離すか、上に大きく外すとやめる）
+// 色を選ぶ: 下の名前を少し長く押す → 上に8色 → 押したまま左右に動かす → 離すと決定（動かさずに離すか、上に大きく外すとやめる）
 // ============================================================
-let picking = null;  // { id: 指の番号, slot, x, y: 押した場所, moved: 動かし始めたか, index: 選んでいる色(-1=なし) }
+const PICK_HOLD = 400;  // 触れてから色の一覧が出るまで(ms)。軽く触れただけでは出さない
+let pickTimer = 0;       // 一覧が出るのを待っている間だけ入る
+let picking = null;  // { id: 指の番号, slot, x, y: 押した場所(一覧が出たら、そのときの指の場所), moved: 動かし始めたか, index: 選んでいる色(-1=なし) }
 $('picker').append(...COLORS.map(c => { const i = document.createElement('i'); i.style.setProperty('--c', c); return i; }));
 
 function movePick(x, y) {
+  if (pickTimer) {  // 一覧が出る前に大きく動いたら、なぞっただけとみなしてやめる
+    if (Math.hypot(x - picking.x, y - picking.y) > 12) endPick(false);
+    return;
+  }
   const b = $('picker').getBoundingClientRect();
   // 指が名前の上にあっても、左右の位置だけで選べる。押しただけでは選ばない
   if (Math.hypot(x - picking.x, y - picking.y) > 8) picking.moved = true;
@@ -371,6 +377,7 @@ function movePick(x, y) {
   });
 }
 function endPick(apply) {
+  clearTimeout(pickTimer); pickTimer = 0;
   if (!picking) return;
   const { slot, index } = picking;
   picking = null;
@@ -385,15 +392,20 @@ function endPick(apply) {
 $('players').addEventListener('pointerdown', ev => {
   const tile = ev.target.closest('.p');
   if (!tile || !ev.isPrimary || ev.button !== 0) return;  // 2本目の指は無視。前の分が残っていても、押し直せばやり直せる
-  const t = tile.getBoundingClientRect(), box = $('picker'), w = Math.min(innerWidth - 16, 400);
   picking = { id: ev.pointerId, slot: players[[...$('players').children].indexOf(tile)].slot % 8, x: ev.clientX, y: ev.clientY, moved: false, index: -1 };
   $('players').setPointerCapture(ev.pointerId);
+  clearTimeout(pickTimer);
+  $('picker').className = '';
+  pickTimer = setTimeout(() => { pickTimer = 0; openPick(tile); }, PICK_HOLD);
+});
+function openPick(tile) {
+  const t = tile.getBoundingClientRect(), box = $('picker'), w = Math.min(innerWidth - 16, 400);
   box.className = 'open';
   box.style.width = w + 'px';
   box.style.left = Math.max(8, Math.min(innerWidth - w - 8, t.left + t.width / 2 - w / 2)) + 'px';
   box.style.top = Math.max(60, t.top - box.offsetHeight - 10) + 'px';
-  movePick(ev.clientX, ev.clientY);
-});
+  movePick(picking.x, picking.y);
+}
 $('players').addEventListener('pointermove', ev => { if (picking && ev.pointerId === picking.id) movePick(ev.clientX, ev.clientY); });
 $('players').addEventListener('pointerup', ev => { if (picking && ev.pointerId === picking.id) { movePick(ev.clientX, ev.clientY); endPick(true); } });
 $('players').addEventListener('pointercancel', () => endPick(false));
