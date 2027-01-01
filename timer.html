@@ -118,7 +118,7 @@
 <div id="welcome">
   <div>
     <b>タイマーの時間を大きく表示します</b><br>
-    1. タイマーの設定で「タブレット」を押して、「待ち」にします<br>
+    1. タイマーの設定で「タブレット表示」を押して、「待ち」にします<br>
     2. 右上の「接続」を押して、「Board」（または BoardGameTimer）を選んで「ペア設定」を押します<br>
     3. ゲームを始めると、ここに時間が出ます<br>
     （画面をタップすると「全画面」「切断」が出ます。下の名前を長押ししたまま指を動かすと、色を変えられます）
@@ -207,7 +207,7 @@ function handlePacket(b, now = performance.now()) {
     if (b[2] < 8) names[b[2]] = new TextDecoder().decode(b.subarray(3, end));
   } else {
     if (/^(ALL|REC):\d{4}$/.test(String.fromCharCode(...b))) {
-      endConnection('タイマーが「データ送信」になっています。設定の「タブレット」をONにしてください', true);
+      endConnection('タイマーが「データ送信」になっています。設定の「タブレット表示」をONにしてください', true);
     }
     return;
   }
@@ -464,7 +464,7 @@ async function runConnection(dev) {
     if (wasConnected || n > 1) {
       setButton('中止');
       setStatus((wasConnected ? 'タイマーと切れました。つなぎ直しています' : 'まだつながりません。続けて試しています')
-        + '（' + (wasConnected ? n : n - 1) + '回目）。' + (n <= 5 ? 'タイマーの設定の「タブレット」が「待ち」か見てください'
+        + '（' + (wasConnected ? n : n - 1) + '回目）。' + (n <= 5 ? 'タイマーの設定の「タブレット表示」が「待ち」か見てください'
           : 'タイマーが「待ち」なのにつながらないときは、パソコンやタブレットのBluetoothを入れ直して（だめならパソコンを再起動して）、このページを開き直してください')
         + (reason ? ' [' + reason + ']' : ''), true);
     }
@@ -515,7 +515,7 @@ function endConnection(text, err) {
   letSleep();
 }
 
-function onBye() { endConnection('タイマーのタブレット表示が終わりました。続けるときは、タイマーの設定の「タブレット」をONにして「接続」を押してください'); }
+function onBye() { endConnection('タイマーのタブレット表示が終わりました。続けるときは、タイマーの設定の「タブレット表示」をONにして「接続」を押してください'); }
 
 $('connectBtn').onclick = async () => {
   stopDemo();
@@ -525,7 +525,7 @@ $('connectBtn').onclick = async () => {
   try {
     dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [UART_SVC] }] });
   } catch (e) {
-    if (e.name === 'NotFoundError') setStatus('タイマーが選ばれませんでした。出てこないときは、タイマーの設定の「タブレット」が「待ち」か見てください');
+    if (e.name === 'NotFoundError') setStatus('タイマーが選ばれませんでした。出てこないときは、タイマーの設定の「タブレット表示」が「待ち」か見てください');
     else setStatus('つなげませんでした: ' + e.message, true);
     return;
   }

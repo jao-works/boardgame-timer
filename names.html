@@ -72,7 +72,7 @@
 <div class="wrap">
   <div id="welcome">
     <b>タイマーのプレイヤー名を編集します</b><br>
-    1. タイマーのメニューから設定を開き、「名前編集」を選びます<br>
+    1. タイマーのメニューから設定を開き、「名前編集」→ どの枠でもいいので C →「スマホで編集」を選びます<br>
     2. 右上の「接続」を押して、「Board」（または BoardGameTimer）を選んで「ペア設定」を押します<br>
     3. 名前を直して「保存」を押すと、タイマーに書き込まれます<br>
     <button id="demoBtn" style="margin-top:10px;">デモで試す</button>
@@ -381,7 +381,7 @@ async function begin(open) {
     if (!alive()) return;
     if (link && base) { setButton('切断'); render(); setStatus(e.message, true); return; }
     if (device) closeGatt(device);
-    dropped('つながりませんでした。タイマーが「名前編集」の画面か見てください [' + e.message + ']', true);
+    dropped('つながりませんでした。タイマーが「スマホで編集」の画面か見てください [' + e.message + ']', true);
   } finally { clearTimeout(timer); }
 }
 
@@ -396,7 +396,7 @@ $('connectBtn').onclick = async () => {
   let d;
   try { d = await navigator.bluetooth.requestDevice({ filters: [{ services: [UART_SVC] }] }); }
   catch (e) {
-    if (e.name === 'NotFoundError') setStatus('タイマーが選ばれませんでした。出てこないときは、タイマーが「名前編集」の画面か見てください');
+    if (e.name === 'NotFoundError') setStatus('タイマーが選ばれませんでした。出てこないときは、タイマーが「スマホで編集」の画面か見てください');
     else setStatus('つなげませんでした: ' + e.message, true);
     return;
   }
